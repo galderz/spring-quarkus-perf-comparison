@@ -1,0 +1,80 @@
+name: bpf
+# Allocation profiling with bpftrace uprobes on libjvm.so (config.profiler.name == bpf).
+#
+# Counts every Java instance allocation of the application JVM by the HotSpot entry point that performed it
+# (C2 OptoRuntime::new_instance_C, C1, interpreter, value-object buffering stubs, deoptimization, ...) and
+# resolves C2 allocation sites to compiled methods, with a focus on boxed primitive classes
+# (java.lang.Integer, Long, ...) which are value classes with --enable-preview (JEP 401).
+# Ported from colata/mw-valhalla-999/alloc-exp; the logic lives in ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh.
+#
+# Requirements (Linux only): root via passwordless sudo, uprobes (not available in unprivileged containers,
+# use a VM or bare metal), bpftrace >= 0.20, gdb plus the libjvm debug info to read HotSpot struct offsets
+# (a default JDK build keeps libjvm.debuginfo in <build>/support/modules_libs/java.base/server/).
+#
+# The application runs with -XX:-UseTLAB (see ensure-jvm-opts) so that every allocation reaches the runtime:
+# counts are exact, but the application is much slower while bpftrace is attached. Throughput numbers of a
+# bpf-profiled run are not meaningful.
+#
+# The sudo'd commands are piped through `cat`: on a tty, Fedora's sudo (pam_systemd, systemd >= 258) wraps
+# the output in OSC 3008 escape sequences (ESC]3008;start=...ESC\), after which qDup no longer detects the
+# shell prompt and the run hangs. With stdout on a pipe, no sequences are written.
+#
+# Outputs per runtime/iteration, in ${{REPO_DIR}}/logs/ (downloaded):
+#   bpf-alloc.<runtime>-<iteration>.txt           report
+#   bpf-alloc.<runtime>-<iteration>.raw           raw bpftrace map dump
+#   bpf-alloc.<runtime>-<iteration>.perf.map      code cache snapshot (jcmd Compiler.perfmap) used to resolve pcs
+#   bpf-alloc.<runtime>-<iteration>.bt            generated bpftrace program
+#   bpf-alloc.<runtime>-<iteration>.bpftrace.log  bpftrace stderr
+scripts:
+  # once per runtime, before the application starts: tools + HotSpot struct offsets (gdb, ~2 min, cached
+  # per libjvm.so build in ${{BPF_CACHE_DIR}})
+  bpf-configure:
+    - read-state: ${{os}}
+      then:
+        - regex: linux
+          else:
+            - abort: bpf profiling is only supported on Linux
+    - script: check-and-install-package
+      with:
+        command: bpftrace
+        package: bpftrace
+    - script: check-and-install-package
+      with:
+        command: gdb
+        package: gdb
+    - sh: bpftrace --version
+    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh offsets "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" ${{BPF_CACHE_DIR}}
+      timer:
+        10m:
+          - abort: bpf-configure did not finish reading HotSpot struct offsets within 10 minutes
+      then:
+        - regex: "bpf-alloc: ERROR"
+          then:
+            - abort: bpf-configure failed (see run.log)
+
+  # attach to the running application JVM; returns once the probes are attached
+  bpf-start:
+    - log: Attaching bpftrace allocation probes to pid ${{pid}}
+    - script: sudo
+      with:
+        command: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh start ${{pid}} ${{prefix}} ${{BPF_CACHE_DIR}} ${{config.resources.cpu.monitor}} 2>&1 | cat
+    - regex: "bpf-alloc: ERROR"
+      then:
+        - abort: bpf-start failed for pid ${{pid}} (see run.log)
+
+  # while the application JVM is still alive: snapshot the code cache, detach, write the report
+  bpf-stop:
+    - queue-download: ${{prefix}}.txt
+    - queue-download: ${{prefix}}.raw
+    - queue-download: ${{prefix}}.perf.map
+    - queue-download: ${{prefix}}.bt
+    - queue-download: ${{prefix}}.bpftrace.log
+    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh perfmap ${{pid}} ${{prefix}}
+    - script: sudo
+      with:
+        command: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh stop ${{prefix}} 2>&1 | cat
+    - regex: "bpf-alloc: ERROR"
+      then:
+        - abort: bpf-stop failed for ${{prefix}} (see run.log)
+    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh report ${{prefix}}
+    - sh: sed -n '1,/^Top (entry point, class)/p' ${{prefix}}.txt

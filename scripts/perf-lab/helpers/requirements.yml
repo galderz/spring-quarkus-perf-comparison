@@ -8,12 +8,18 @@ scripts:
     - script: ensure-jbang
     - script: ensure-jvm-opts
 
+  # PROFILER_JVM_ARGS goes into BASE_JAVA_CMD (used in the run phase), so it must be set as RUN state:
+  # a plain set-state here only lives as long as this setup script.
   ensure-jvm-opts:
-    - read-state: config.profiler.name
+    - read-state: ${{config.profiler.name}}
       then:
         - regex: ^(jfr|flamegraph)$
           then:
-            - set-state: PROFILER_JVM_ARGS -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints
+            - set-state: RUN.PROFILER_JVM_ARGS -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints
+        # bpf: every allocation must reach the HotSpot runtime for exact counts (see helpers/bpf.yml)
+        - regex: ^bpf$
+          then:
+            - set-state: RUN.PROFILER_JVM_ARGS -XX:-UseTLAB
 
   ensure-gcc-linux:
     - script: check-and-install-package

@@ -1,0 +1,98 @@
+#!/usr/bin/env bpftrace
+// Attribute every Java instance allocation of one running JVM to the HotSpot entry point that requested
+// it, and resolve C2 allocation sites to compiled methods. Ported from colata/mw-valhalla-999/alloc-exp
+// (probe/alloc_ctx.bt.in); here bpftrace attaches to an already running JVM:
+//
+//   bpftrace -p <pid> alloc_ctx.bt <pid>
+//
+// Do not run directly: bpf-alloc.sh generates it for one pid (libjvm path, struct offsets and the absolute
+// address ranges of the entry points in that process).
+//
+// The JVM should run with -XX:-UseTLAB so that compiled code (C2/C1) and the interpreter take the runtime
+// slow path for every allocation (exact counts). With TLABs only TLAB refills reach the runtime.
+//
+// Design notes (differences to alloc-exp, all found on the real workload):
+// - Only ONE probe: an entry uprobe on InstanceKlass::allocate_instance. The entry point that called it is
+//   found by walking the native frame-pointer chain (libjvm is built with -fno-omit-frame-pointer) and
+//   matching each return address against the entry points' address ranges.
+//   Do NOT use uretprobes on the entry points: a uretprobe replaces the return address on the stack with a
+//   kernel trampoline, and HotSpot reads exactly that slot (last_Java_sp[-1]) as the pc of the last Java
+//   frame when it walks the stack. A GC during the call then crashes the JVM
+//   (frame::oops_do_internal: ShouldNotReachHere).
+// - Map keys are small integers (context id, Klass*), not strings: with 1 KB string keys, dumping big maps
+//   at exit never finished (bpftrace grew to 40+ GB), and hashing a 1 KB key per allocation is expensive.
+//   Class names are read once per Klass* into @klass.
+// - SIGUSR1 freezes the counting before SIGINT (bpf-alloc.sh stop), so the maps do not change while
+//   bpftrace prints them.
+//
+// Context = entry point found on the native stack (labels printed in BEGIN as "ctx <id> <label>"):
+//   C2  ...  entered only from C2-compiled code (or C2 deoptimization)
+//   C1  ...  entered only from C1-compiled code
+//   INT ...  entered only from the interpreter
+//   ANY ...  shared stubs, entered from interpreter, C1 or C2 (see @buf_site)
+//   VM  other runtime path (id 0): none of the above within @MAX_FRAMES@ frames (JNI, reflection, VM, ...)
+//
+// Output (parsed by alloc-report.py):
+//   ctx <id> <label>
+//   @alloc[<ctx id>, <Klass*>]: <count>
+//   @klass[<Klass*>]: <class/name>
+//   @c2_site[<Klass*>, <return pc into C2 nmethod>]: <count>
+//   @buf_site[<Klass*>, <return pc into caller of store_value_type_fields_to_buf>]: <count>
+//   @settle_skipped: <count>
+
+config = { max_map_keys = 262144 }
+
+let @klass = hash(65536);
+
+BEGIN
+{
+  @t0 = nsecs;
+  printf("ctx 0 VM  other runtime path\n");
+@CTX_TABLE@
+  printf("attached pid=%d\n", $1);
+}
+
+self:signal:SIGUSR1 { @frozen = 1; }
+
+// InstanceKlass::allocate_instance(this = Klass* in arg0, JavaThread* in arg1)
+uprobe:@LIBJVM@:_ZN13InstanceKlass17allocate_instanceEP10JavaThread /pid == $1 && @frozen == 0/
+{
+  // BEGIN fires while the probes are being attached; uprobes become effective up to ~130 ms later (kernel
+  // 7.3, bpftrace 0.26). Skip the first 500 ms so that every counted allocation saw a fully attached program.
+  if (nsecs < @t0 + 500000000) {
+    @settle_skipped = count();
+  } else {
+    $k = arg0;
+    if (!has_key(@klass, $k)) {
+      $sym = *(uint64 *)($k + @KLASS_NAME@);
+      // bpftrace >= 0.2x: the str() length includes the NUL terminator, hence + 1
+      @klass[$k] = str($sym + @SYMBOL_BODY@, *(uint16 *)($sym + @SYMBOL_LENGTH@) + 1);
+    }
+
+    // At the first instruction of allocate_instance: [rsp] = return address into the direct caller,
+    // rbp = the caller's frame pointer, [rbp + 8] = the caller's return address, [rbp] = next rbp.
+    $id = 0;
+    $pc = *(uint64 *)reg("sp");
+    $fp = reg("bp");
+    unroll(@MAX_FRAMES@) {
+      if ($id == 0) {
+@CTX_MATCH@
+        $pc = *(uint64 *)($fp + 8);
+        $fp = *(uint64 *)$fp;
+      }
+    }
+
+    @alloc[$id, $k] = count();
+    if ($id == 1) {
+      // C2 OptoRuntime::new_instance_C: _last_Java_sp points at the C2 runtime stub frame (new_instance_blob,
+      // 2 words on x86_64); the return pc into the calling C2 nmethod is right above it.
+      @c2_site[$k, *(uint64 *)(*(uint64 *)(arg1 + @THREAD_LAST_JAVA_SP@) + 8)] = count();
+    } else if ($id == 7) {
+      // store_value_type_fields_to_buf_blob frame: @STORE_BUF_FRAME_WORDS@ words; the caller's return pc is
+      // its last word. Resolves to "Interpreter" or to a compiled method in the perf map.
+      @buf_site[$k, *(uint64 *)(*(uint64 *)(arg1 + @THREAD_LAST_JAVA_SP@) + (@STORE_BUF_FRAME_WORDS@ - 1) * 8)] = count();
+    }
+  }
+}
+
+END { $r = delete(@t0); $f = delete(@frozen); printf("pid=%d\n", $1); }

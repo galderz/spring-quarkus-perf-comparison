@@ -64,8 +64,9 @@ help() {
   echo "  --output-dir <OUTPUT_DIR>                               The directory containing the run output"
   echo "                                                              Default: ${OUTPUT_DIR}"
   echo "  --profiler <PROFILER>                                   Enable profiling"
-  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph"
+  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph, bpf"
   echo "                                                              'jfr' and 'flamegraph' use async-profiler. 'syncjfr' uses the built-in JVM Java Flight Recorder (JFR)."
+  echo "                                                              'bpf' counts allocations per HotSpot entry point with bpftrace uprobes (Linux, root, uprobes; see helpers/bpf.yml)."
   echo "                                                              Default: ${PROFILER}"
   echo "  --quarkus-build-config-args <QUARKUS_BUILD_CONFIG_ARGS> Quarkus app configuration properties fixed at build time"
   echo "  --quarkus-version <QUARKUS_VERSION>                     The Quarkus version to use"
@@ -451,10 +452,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         ;;
 
       --profiler)
-        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph)$ ]]; then
+        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph|bpf)$ ]]; then
           PROFILER="$2"
         else
-          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph)!!"
+          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf)!!"
           exit_abnormal
         fi
         shift 2

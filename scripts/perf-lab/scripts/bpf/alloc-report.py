@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Summarize the raw output of alloc_ctx.bt (bpftrace map dump), focusing on boxed primitive classes.
+
+usage: alloc-report.py <raw-output> [perf-map] [--top N]
+
+Input lines (written by alloc_ctx.bt):
+  ctx <id> <label>                                 entry point labels
+  @klass[<Klass*>]: <class/name>                   class names
+  @alloc[<ctx id>, <Klass*>]: <count>
+  @c2_site[<Klass*>, <return pc>]: <count>         C2 OptoRuntime::new_instance_C allocation sites
+  @buf_site[<Klass*>, <return pc>]: <count>        callers of SharedRuntime::store_value_type_fields_to_buf
+The perf map (jcmd <pid> Compiler.perfmap) resolves return pcs to the compiled method (compilation unit)
+containing the allocation, or to "Interpreter" / stubs.
+"""
+import bisect, collections, re, sys
+
+BOXES = ["java/lang/" + c for c in ("Byte", "Short", "Integer", "Long", "Float", "Double", "Character", "Boolean")]
+
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+top = 20
+if "--top" in sys.argv:
+    top = int(sys.argv[sys.argv.index("--top") + 1]); args.remove(str(top))
+
+labels = {}; klass = {}; raw_alloc = []; raw_sites = []; skipped = 0
+for line in open(args[0]):
+    line = line.rstrip('\n')
+    m = re.match(r'ctx (\d+) (.*)$', line)
+    if m: labels[int(m.group(1))] = m.group(2); continue
+    m = re.match(r'@klass\[(\d+)\]: (.*)$', line)
+    if m: klass[int(m.group(1))] = m.group(2); continue
+    m = re.match(r'@alloc\[(\d+), (\d+)\]: (\d+)$', line)
+    if m: raw_alloc.append((int(m.group(1)), int(m.group(2)), int(m.group(3)))); continue
+    m = re.match(r'@(c2_site|buf_site)\[(\d+), (\d+)\]: (\d+)$', line)
+    if m: raw_sites.append((m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)))); continue
+    m = re.match(r'@settle_skipped: (\d+)$', line)
+    if m: skipped = int(m.group(1))
+
+def kname(k): return klass.get(k, "0x%x (unknown Klass*)" % k)
+alloc = collections.Counter(); c2 = collections.Counter(); buf = collections.Counter()
+for c, k, n in raw_alloc: alloc[(labels.get(c, "ctx %d" % c), kname(k))] += n
+for which, k, pc, n in raw_sites: (c2 if which == "c2_site" else buf)[(kname(k), pc)] += n
+
+starts, ends, names = [], [], []
+if len(args) > 1:
+    try:
+        entries = []
+        for l in open(args[1]):
+            a, s, n = l.rstrip('\n').split(' ', 2)
+            entries.append((int(a, 16), int(s, 16), n))
+        entries.sort()
+        starts = [e[0] for e in entries]; ends = [e[0] + e[1] for e in entries]; names = [e[2] for e in entries]
+    except FileNotFoundError:
+        print("(no perf map: C2 sites stay unresolved)\n")
+
+def resolve(pc):
+    i = bisect.bisect_right(starts, pc) - 1
+    if i >= 0 and pc < ends[i]: return names[i]
+    return "0x%x (unresolved: code no longer in the code cache?)" % pc
+
+def dotted(k): return k.replace('/', '.')
+def pct(n, d): return 100.0 * n / d if d else 0.0
+
+by_ctx = collections.Counter()
+for (c, k), n in alloc.items(): by_ctx[c] += n
+total = sum(by_ctx.values())
+
+print("Instance allocations by HotSpot entry point (exact counts with -XX:-UseTLAB)")
+for c, n in by_ctx.most_common():
+    print("  %-50s %14d  %5.1f%%" % (c, n, pct(n, total)))
+print("  %-50s %14d" % ("total", total))
+if skipped:
+    print("  (%d allocations in the first 500 ms after attaching were not counted)" % skipped)
+
+# --- boxed classes -------------------------------------------------------------------------------------
+ctxs = [c for c, _ in by_ctx.most_common()]
+box_tot = collections.Counter({b: sum(n for (c, k), n in alloc.items() if k == b) for b in BOXES})
+print("\nBoxed primitive classes: allocations by entry point")
+present = [b for b in BOXES if box_tot[b]]
+if not present:
+    print("  (none)")
+for b in sorted(present, key=lambda b: -box_tot[b]):
+    print("  %-22s %14d  %5.1f%% of all" % (dotted(b), box_tot[b], pct(box_tot[b], total)))
+    for c in ctxs:
+        n = alloc.get((c, b), 0)
+        if n: print("      %-50s %14d  %5.1f%%" % (c, n, pct(n, box_tot[b])))
+
+def sites(counter, title, classes=None):
+    agg = collections.Counter(); per_class = collections.Counter()
+    for (k, pc), n in counter.items():
+        if classes is None or k in classes:
+            agg[(k, resolve(pc))] += n; per_class[k] += n
+    if not agg: return
+    print("\n" + title)
+    for (k, meth), n in agg.most_common(top):
+        print("  %-22s %12d  %5.1f%%  in  %s" % (dotted(k), n, pct(n, per_class[k]), meth))
+
+sites(c2, "C2 allocation sites of boxed classes (OptoRuntime::new_instance_C), % of that class's C2 allocations", set(BOXES))
+sites(buf, "Callers of SharedRuntime::store_value_type_fields_to_buf for boxed classes (Interpreter or compiled method)", set(BOXES))
+
+# --- everything ----------------------------------------------------------------------------------------
+print("\nTop (entry point, class)")
+for (c, k), n in alloc.most_common(top):
+    print("  %-50s %-50s %12d" % (c, dotted(k), n))
+sites(c2, "Top C2 allocation sites, all classes (OptoRuntime::new_instance_C)")
