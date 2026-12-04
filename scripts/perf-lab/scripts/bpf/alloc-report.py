@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarize the raw output of alloc_ctx.bt (bpftrace map dump), focusing on boxed primitive classes.
 
-usage: alloc-report.py <raw-output> [perf-map] [--top N]
+usage: alloc-report.py <raw-output> [perf-map] [scopes] [--top N]
 
 Input lines (written by alloc_ctx.bt):
   ctx <id> <label>                                 entry point labels
@@ -10,7 +10,8 @@ Input lines (written by alloc_ctx.bt):
   @c2_site[<Klass*>, <return pc>]: <count>         C2 OptoRuntime::new_instance_C allocation sites
   @buf_site[<Klass*>, <return pc>]: <count>        callers of SharedRuntime::store_value_type_fields_to_buf
 The perf map (jcmd <pid> Compiler.perfmap) resolves return pcs to the compiled method (compilation unit)
-containing the allocation, or to "Interpreter" / stubs.
+containing the allocation, or to "Interpreter" / stubs. The scopes file (bpf-alloc.sh scopes, PcScopes.java)
+adds the tier and the inlined frames with bci and source line at each pc.
 """
 import bisect, collections, re, sys
 
@@ -96,6 +97,30 @@ def sites(counter, title, classes=None):
 
 sites(c2, "C2 allocation sites of boxed classes (OptoRuntime::new_instance_C), % of that class's C2 allocations", set(BOXES))
 sites(buf, "Callers of SharedRuntime::store_value_type_fields_to_buf for boxed classes (Interpreter or compiled method)", set(BOXES))
+
+# --- scopes (debug info at each pc, from the Serviceability Agent) -----------------------------------
+scopes = {}
+if len(args) > 2:
+    try:
+        for l in open(args[2]):
+            f = l.rstrip('\n').split(' ', 3)
+            if len(f) == 4: scopes[int(f[0], 16)] = (f[1], f[2], f[3])
+    except FileNotFoundError:
+        pass
+if scopes:
+    print("\nBoxed classes: sites with inlined frames (debug info at the pc, from SA): tier, nmethod address,"
+          "\n  frames from the compilation unit down to the allocating frame (Class.method@bci:line)")
+    for which, counter, label in ((c2, c2, "C2  OptoRuntime::new_instance_C"),
+                                  (buf, buf, "ANY store_value_type_fields_to_buf, caller")):
+        agg = collections.Counter(); per_class = collections.Counter()
+        for (k, pc), n in counter.items():
+            if k not in BOXES: continue
+            tier, nm, sc = scopes.get(pc, ("?", "-", resolve(pc)))
+            chain = " > ".join(reversed(sc.split(" < "))) if tier not in ("-", "?") else sc
+            agg[(k, tier, nm, chain)] += n; per_class[k] += n
+        for (k, tier, nm, chain), n in agg.most_common(top):
+            print("  %-18s %10d %5.1f%%  %s  %s %s" % (dotted(k), n, pct(n, per_class[k]), label, tier, nm))
+            print("        at %s" % chain)
 
 # --- everything ----------------------------------------------------------------------------------------
 print("\nTop (entry point, class)")

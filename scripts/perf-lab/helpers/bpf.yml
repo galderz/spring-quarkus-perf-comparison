@@ -23,6 +23,7 @@ name: bpf
 #   bpf-alloc.<runtime>-<iteration>.txt           report
 #   bpf-alloc.<runtime>-<iteration>.raw           raw bpftrace map dump
 #   bpf-alloc.<runtime>-<iteration>.perf.map      code cache snapshot (jcmd Compiler.perfmap) used to resolve pcs
+#   bpf-alloc.<runtime>-<iteration>.scopes        tier, nmethod and inlined frames (bci, line) of each pc (SA)
 #   bpf-alloc.<runtime>-<iteration>.bt            generated bpftrace program
 #   bpf-alloc.<runtime>-<iteration>.bpftrace.log  bpftrace stderr
 scripts:
@@ -69,6 +70,7 @@ scripts:
     - queue-download: ${{prefix}}.perf.map
     - queue-download: ${{prefix}}.bt
     - queue-download: ${{prefix}}.bpftrace.log
+    - queue-download: ${{prefix}}.scopes
     - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh perfmap ${{pid}} ${{prefix}}
     - script: sudo
       with:
@@ -76,5 +78,7 @@ scripts:
     - regex: "bpf-alloc: ERROR"
       then:
         - abort: bpf-stop failed for ${{prefix}} (see run.log)
+    # inlined frames, bci and line of each recorded C2 site (Serviceability Agent; the JVM pauses for a few s)
+    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh scopes ${{pid}} ${{prefix}}
     - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh report ${{prefix}}
     - sh: sed -n '1,/^Top (entry point, class)/p' ${{prefix}}.txt

@@ -44,6 +44,10 @@ states:
 
   config.profiler.name: none #jfr syncjfr flamegraph bpf
   config.profiler.events: cpu
+  # async-profiler (jfr, flamegraph) only:
+  config.profiler.args: "" # extra asprof options, e.g. `--alloc 1 --cstack vmx`
+  config.profiler.window: steady # steady: 10 s, 10 s into the load; load: the whole load, warm-up included (like bpf)
+  config.profiler.async_profiler_home: "" # use this async-profiler build (bin/asprof, lib/) instead of downloading a release
 
   config.repo.branch: main
   config.repo.url: https://github.com/quarkusio/spring-quarkus-perf-comparison.git
@@ -619,21 +623,32 @@ scripts:
           then:
             - regex: "^(jfr|flamegraph)$"
               then:
-                - script: async-profiler-install
+                - sh: test -x "${{config.profiler.async_profiler_home}}/bin/asprof" && echo "AP_HOME""_OK" || echo download
+                  then:
+                    - regex: "AP_HOME_OK"
+                      then:
+                        - set-state: RUN.ASYNC_PROFILER_DIR ${{config.profiler.async_profiler_home}}
+                      else:
+                        - script: async-profiler-install
                 - script: async-profiler-configure
                 - set-state:
                     key: PROFILER_LOGFILE
                     value: "${{RUNTIME_NAME}}-${{ITERATION}}.${{= '${{config.profiler.name}}' == 'jfr' ? 'jfr' : 'html' }}"
-                - script:
-                    name: async-profiler-run
-                    async: true
-                  with:
-                    wait_start: LOAD_STEADY_STATE_START
-                    pid: ${{JVM_PID}}
-                    suffix: ${{PROFILER_LOGFILE}}
-                    format: ${{config.profiler.name}}
-                    events: ${{config.profiler.events}}
-                    delay: 10s
+                - read-state: ${{config.profiler.window}}
+                  then:
+                    - regex: "^steady$"
+                      then:
+                        - script:
+                            name: async-profiler-run
+                            async: true
+                          with:
+                            wait_start: LOAD_STEADY_STATE_START
+                            pid: ${{JVM_PID}}
+                            suffix: ${{PROFILER_LOGFILE}}
+                            format: ${{config.profiler.name}}
+                            events: ${{config.profiler.events}}
+                            args: ${{config.profiler.args}}
+                            delay: 10s
         - script:
             name: watch-log
             async: true
@@ -650,6 +665,20 @@ scripts:
                   with:
                     pid: ${{JVM_PID}}
                     prefix: ${{REPO_DIR}}/logs/bpf-alloc.${{RUNTIME_NAME}}-${{ITERATION}}
+            # async-profiler with config.profiler.window == load: same window as bpf
+            - regex: "^(jfr|flamegraph)$"
+              then:
+                - read-state: ${{config.profiler.window}}
+                  then:
+                    - regex: "^load$"
+                      then:
+                        - script: async-profiler-start
+                          with:
+                            pid: ${{JVM_PID}}
+                            suffix: ${{PROFILER_LOGFILE}}
+                            format: ${{config.profiler.name}}
+                            events: ${{config.profiler.events}}
+                            args: ${{config.profiler.args}}
         - signal: LOAD_STEADY_STATE_START
         # stdout AND stderr to the log: with `2>&1 >log`, stderr (SLF4J/JDK warnings of the Hyperfoil JVM) went to
         # the qDup terminal while qDup was reading the exit code of this command, and the run hung
@@ -683,6 +712,18 @@ scripts:
                   with:
                     pid: ${{JVM_PID}}
                     prefix: ${{REPO_DIR}}/logs/bpf-alloc.${{RUNTIME_NAME}}-${{ITERATION}}
+            - regex: "^(jfr|flamegraph)$"
+              then:
+                - read-state: ${{config.profiler.window}}
+                  then:
+                    - regex: "^load$"
+                      then:
+                        - script: async-profiler-stop
+                          with:
+                            pid: ${{JVM_PID}}
+                            suffix: ${{PROFILER_LOGFILE}}
+                            format: ${{config.profiler.name}}
+                            events: ${{config.profiler.events}}
         - sh: cat ${{REPO_DIR}}/logs/hf-${{RUNTIME_NAME}}-${{ITERATION}}.log | grep "Started run" | awk '{print $3}'
           then:
             - set-state:

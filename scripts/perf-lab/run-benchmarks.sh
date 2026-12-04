@@ -68,6 +68,14 @@ help() {
   echo "                                                              'jfr' and 'flamegraph' use async-profiler. 'syncjfr' uses the built-in JVM Java Flight Recorder (JFR)."
   echo "                                                              'bpf' counts allocations per HotSpot entry point with bpftrace uprobes (Linux, root, uprobes; see helpers/bpf.yml)."
   echo "                                                              Default: ${PROFILER}"
+  echo "  --profiler-events <EVENTS>                              async-profiler events (jfr, flamegraph)"
+  echo "                                                              Default: ${PROFILER_EVENTS}"
+  echo "  --profiler-args <ARGS>                                  extra asprof options (jfr, flamegraph), e.g. '--alloc 1 --cstack vmx'"
+  echo "  --profiler-window <steady|load>                         async-profiler window: 'steady' = 10 s, 10 s into the load;"
+  echo "                                                              'load' = the whole load, warm-up included (as with bpf)"
+  echo "                                                              Default: ${PROFILER_WINDOW}"
+  echo "  --async-profiler-home <DIR>                             use this async-profiler build (with bin/asprof, lib/) instead of"
+  echo "                                                              downloading a release (JDK 28 needs a build newer than 4.6)"
   echo "  --quarkus-build-config-args <QUARKUS_BUILD_CONFIG_ARGS> Quarkus app configuration properties fixed at build time"
   echo "  --quarkus-version <QUARKUS_VERSION>                     The Quarkus version to use"
   echo "                                                              Default: Whatever version is set in pom.xml of the Quarkus app"
@@ -151,6 +159,10 @@ print_values() {
   echo "  NATIVE_SPRING3_BUILD_OPTIONS: $NATIVE_SPRING3_BUILD_OPTIONS"
   echo "  NATIVE_SPRING4_BUILD_OPTIONS: $NATIVE_SPRING4_BUILD_OPTIONS"
   echo "  PROFILER: $PROFILER"
+  echo "  PROFILER_EVENTS: $PROFILER_EVENTS"
+  echo "  PROFILER_ARGS: $PROFILER_ARGS"
+  echo "  PROFILER_WINDOW: $PROFILER_WINDOW"
+  echo "  ASYNC_PROFILER_HOME: $ASYNC_PROFILER_HOME"
   echo "  QUARKUS_BUILD_CONFIG_ARGS: $QUARKUS_BUILD_CONFIG_ARGS"
   echo "  QUARKUS_VERSION: $QUARKUS_VERSION"
   echo "  RUNTIMES: ${RUNTIMES[@]}"
@@ -290,7 +302,10 @@ ${JBANG_CMD} io.hyperfoil.tools:qDup:0.11.0 \
     -S config.quarkus.version=${QUARKUS_VERSION} \
     -S config.springboot3.native_build_options="${NATIVE_SPRING3_BUILD_OPTIONS}" \
     -S config.springboot4.native_build_options="${NATIVE_SPRING4_BUILD_OPTIONS}" \
-    -S config.profiler.events=cpu,alloc \
+    -S config.profiler.events="${PROFILER_EVENTS}" \
+    -S config.profiler.args="${PROFILER_ARGS}" \
+    -S config.profiler.window="${PROFILER_WINDOW}" \
+    -S config.profiler.async_profiler_home="${ASYNC_PROFILER_HOME}" \
     -S config.repo.branch=${SCM_REPO_BRANCH} \
     -S config.repo.url=${SCM_REPO_URL} \
     -S config.repo.scenario=${SCENARIO} \
@@ -334,6 +349,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   NATIVE_SPRING3_BUILD_OPTIONS=""
   NATIVE_SPRING4_BUILD_OPTIONS=""
   PROFILER="none"
+  PROFILER_EVENTS="cpu,alloc"
+  PROFILER_ARGS=""
+  PROFILER_WINDOW="steady"
+  ASYNC_PROFILER_HOME=""
   QUARKUS_BUILD_CONFIG_ARGS=""
   QUARKUS_VERSION=""
   ALLOWED_RUNTIMES=("quarkus3-jvm" "quarkus3-leyden" "quarkus3-virtual" "quarkus3-virtual-leyden" "quarkus3-native" "spring3-jvm" "spring3-leyden" "spring3-virtual" "spring3-virtual-leyden" "spring3-jvm-aot" "spring3-native" "spring4-jvm" "spring4-leyden" "spring4-virtual" "spring4-virtual-leyden" "spring4-jvm-aot" "spring4-native")
@@ -458,6 +477,31 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
           echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf)!!"
           exit_abnormal
         fi
+        shift 2
+        ;;
+
+      --profiler-events)
+        PROFILER_EVENTS="$2"
+        shift 2
+        ;;
+
+      --profiler-args)
+        PROFILER_ARGS="$2"
+        shift 2
+        ;;
+
+      --profiler-window)
+        if [[ "$2" =~ ^(steady|load)$ ]]; then
+          PROFILER_WINDOW="$2"
+        else
+          echo "!! [ERROR] --profiler-window option must be one of (steady, load)!!"
+          exit_abnormal
+        fi
+        shift 2
+        ;;
+
+      --async-profiler-home)
+        ASYNC_PROFILER_HOME="$(realpath "$2")"
         shift 2
         ;;
 

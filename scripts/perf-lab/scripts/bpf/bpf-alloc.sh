@@ -8,7 +8,11 @@
 #   bpf-alloc.sh start    <pid> <out-prefix> <cache-dir> [cpu] (as root)  attach bpftrace to <pid>, wait until attached
 #   bpf-alloc.sh perfmap  <pid> <out-prefix>                   (as the JVM's user) <out-prefix>.perf.map via jcmd
 #   bpf-alloc.sh stop     <out-prefix>                         (as root)  detach bpftrace, flush maps to <out-prefix>.raw
+#   bpf-alloc.sh scopes   <pid> <out-prefix>                   (as the JVM's user, after stop, JVM still alive)
+#                                                                         <out-prefix>.scopes: inlined frames with bci
+#                                                                         and line of every recorded C2 site (SA)
 #   bpf-alloc.sh report   <out-prefix>                         (as user)  <out-prefix>.txt from .raw + .perf.map
+#                                                                         (+ .scopes if present)
 #
 # Requirements: Linux x86_64 with uprobes, root (bpftrace), bpftrace >= 0.20 (tested with 0.26), gdb + the
 # libjvm debug info (offsets only; see "offsets" below), python3 (report), a libjvm.so built with frame
@@ -180,9 +184,26 @@ cmd_stop() {
   ! grep -qi 'map full\|lost' "$prefix.bpftrace.log" || echo "bpf-alloc: WARNING: see $prefix.bpftrace.log (map full / lost events)" >&2
 }
 
+# Resolve the recorded return pcs (C2 allocation sites, store_buf callers) to their debug-info scopes with the
+# Serviceability Agent of the target's own JDK (PcScopes.java). The JVM is stopped while SA is attached
+# (a few seconds). Optional: the report falls back to the perf map (compiled method only) without it.
+cmd_scopes() {
+  local pid="$1" prefix="$2" java x=()
+  java="$(readlink -f "/proc/$pid/exe")" || die "no process $pid"
+  grep -E '^@(c2_site|buf_site)\[' "$prefix.raw" | sed -E 's/.*, ([0-9]+)\]:.*/\1/' | sort -un \
+    | while read -r d; do printf '0x%x\n' "$d"; done > "$prefix.pcs"
+  x=(--add-modules jdk.hotspot.agent --add-opens jdk.hotspot.agent/sun.jvm.hotspot.code=ALL-UNNAMED)
+  for p in sun.jvm.hotspot sun.jvm.hotspot.code sun.jvm.hotspot.debugger sun.jvm.hotspot.oops sun.jvm.hotspot.runtime; do
+    x+=(--add-exports "jdk.hotspot.agent/$p=ALL-UNNAMED")
+  done
+  "$java" "${x[@]}" "$HERE/PcScopes.java" "$pid" "$prefix.pcs" > "$prefix.scopes" 2> "$prefix.scopes.log" \
+    || { cat "$prefix.scopes.log" >&2; echo "bpf-alloc: WARNING: SA could not resolve the pcs (report without scopes)" >&2; rm -f "$prefix.scopes"; return 0; }
+  echo "bpf-alloc: scopes -> $prefix.scopes ($(wc -l < "$prefix.scopes") pcs)"
+}
+
 cmd_report() {
   local prefix="$1"
-  python3 "$HERE/alloc-report.py" "$prefix.raw" "$prefix.perf.map" > "$prefix.txt"
+  python3 "$HERE/alloc-report.py" "$prefix.raw" "$prefix.perf.map" "$prefix.scopes" > "$prefix.txt"
   echo "bpf-alloc: report -> $prefix.txt"
 }
 
@@ -192,6 +213,7 @@ case "$sub" in
   start)   cmd_start "$@" ;;
   perfmap) cmd_perfmap "$@" ;;
   stop)    cmd_stop "$@" ;;
+  scopes)  cmd_scopes "$@" ;;
   report)  cmd_report "$@" ;;
   *) sed -n '2,/^set -euo/{ /^set -euo/d; s/^# \{0,1\}//; p }' "$0"; exit 1 ;;
 esac
