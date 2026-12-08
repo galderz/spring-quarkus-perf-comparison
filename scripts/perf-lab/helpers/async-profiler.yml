@@ -79,9 +79,9 @@ scripts:
   # bcis and lines (<file>.alloc.collapsed, scripts/async-profiler/JfrAllocCollapsed.java; not jfrconv's
   # collapsed output, which merges C1/C2/interpreted variants of a frame by majority vote) and a report in
   # the format of the bpf report (<file>.alloc.txt, scripts/async-profiler/ap-alloc-report.py).
-  # `asprof metrics` before stopping shows samples_skipped_total: events async-profiler dropped because the
-  # locks it records under were busy (Profiler::tryLock; ~23% in the quarkus3-jvm runs, roughly uniform) or
-  # while it switched JFR chunks (avoid with --chunksize 100g). The counts are a large sample, not exact.
+  # `asprof metrics` before stopping shows samples_skipped_total: events async-profiler did not record
+  # (~23% in the quarkus3-jvm runs, roughly uniform, cause under investigation). JFR chunk switches lose
+  # events too (avoid with --chunksize 100g). The counts are a large sample, not exact.
   async-profiler-stop:
     - sh: cd ${{ASYNC_PROFILER_DIR}}
     - sh: bin/asprof status ${{pid}}
