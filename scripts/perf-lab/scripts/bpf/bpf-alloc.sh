@@ -44,6 +44,9 @@ ENTRY_POINTS=(
   "8|ANY SharedRuntime::allocate_value_types|_ZN13SharedRuntime20allocate_value_typesEP10JavaThreadP6Methodb"
   "9|C2  Deoptimization::realloc_objects|_ZN14Deoptimization15realloc_objectsEP10JavaThreadP5frameP11RegisterMapP13GrowableArrayIP10ScopeValueES1_"
   "10|C2  Deoptimization::realloc_value_type_result|_ZN14Deoptimization25realloc_value_type_resultEP10ValueKlassRK11RegisterMapR13GrowableArrayI6HandleEP10JavaThread"
+  "11|C1  Runtime1::buffer_value_args|_ZN8Runtime117buffer_value_argsEP10JavaThreadP6Method"
+  "12|C1  Runtime1::buffer_value_args_no_receiver|_ZN8Runtime129buffer_value_args_no_receiverEP10JavaThreadP6Method"
+  "13|C1  Runtime1::load_flat_array|_ZN8Runtime115load_flat_arrayEP10JavaThreadP16flatArrayOopDesci"
 )
 
 die() { echo "bpf-alloc: ERROR: $*" >&2; exit 1; }
@@ -184,13 +187,13 @@ cmd_stop() {
   ! grep -qi 'map full\|lost' "$prefix.bpftrace.log" || echo "bpf-alloc: WARNING: see $prefix.bpftrace.log (map full / lost events)" >&2
 }
 
-# Resolve the recorded return pcs (C2 allocation sites, store_buf callers) to their debug-info scopes with the
+# Resolve the recorded return pcs (C2 and C1 allocation sites, store_buf callers) to their debug-info scopes with the
 # Serviceability Agent of the target's own JDK (PcScopes.java). The JVM is stopped while SA is attached
 # (a few seconds). Optional: the report falls back to the perf map (compiled method only) without it.
 cmd_scopes() {
   local pid="$1" prefix="$2" java x=()
   java="$(readlink -f "/proc/$pid/exe")" || die "no process $pid"
-  grep -E '^@(c2_site|buf_site)\[' "$prefix.raw" | sed -E 's/.*, ([0-9]+)\]:.*/\1/' | sort -un \
+  grep -E '^@(c2_site|buf_site|c1_site)\[' "$prefix.raw" | sed -E 's/.*, ([0-9]+)\]:.*/\1/' | sort -un \
     | while read -r d; do printf '0x%x\n' "$d"; done > "$prefix.pcs"
   x=(--add-modules jdk.hotspot.agent --add-opens jdk.hotspot.agent/sun.jvm.hotspot.code=ALL-UNNAMED)
   for p in sun.jvm.hotspot sun.jvm.hotspot.code sun.jvm.hotspot.debugger sun.jvm.hotspot.oops sun.jvm.hotspot.runtime; do

@@ -38,6 +38,7 @@
 //   @klass[<Klass*>]: <class/name>
 //   @c2_site[<Klass*>, <return pc into C2 nmethod>]: <count>
 //   @buf_site[<Klass*>, <return pc into caller of store_value_type_fields_to_buf>]: <count>
+//   @c1_site[<Klass*>, <return pc into the C1 nmethod calling the new_instance stub>]: <count>
 //   @settle_skipped: <count>
 
 config = { max_map_keys = 262144 }
@@ -87,6 +88,11 @@ uprobe:@LIBJVM@:_ZN13InstanceKlass17allocate_instanceEP10JavaThread /pid == $1 &
       // C2 OptoRuntime::new_instance_C: _last_Java_sp points at the C2 runtime stub frame (new_instance_blob,
       // 2 words on x86_64); the return pc into the calling C2 nmethod is right above it.
       @c2_site[$k, *(uint64 *)(*(uint64 *)(arg1 + @THREAD_LAST_JAVA_SP@) + 8)] = count();
+    } else if ($id == 3) {
+      // C1 Runtime1::new_instance: the C1 new_instance stub starts with enter() (push rbp; mov rbp, rsp), so
+      // after the walk $fp = the stub's frame pointer (saved rbp of Runtime1::new_instance's frame) and
+      // [$fp + 8] = the return pc into the calling C1 nmethod.
+      @c1_site[$k, *(uint64 *)($fp + 8)] = count();
     } else if ($id == 7) {
       // store_value_type_fields_to_buf_blob frame: @STORE_BUF_FRAME_WORDS@ words; the caller's return pc is
       // its last word. Resolves to "Interpreter" or to a compiled method in the perf map.
