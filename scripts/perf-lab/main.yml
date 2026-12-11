@@ -598,6 +598,7 @@ scripts:
         - script: sync-drop-fs-cache
         - set-signal: LOAD_STEADY_STATE_START 1
         - set-signal: LOG_REGEX_REACHED 1
+        - set-signal: EPSILON_START_DONE 1
         - read-state: ${{config.profiler.name}}
           then:
             - regex: "^syncjfr$"
@@ -679,6 +680,24 @@ scripts:
                             format: ${{config.profiler.name}}
                             events: ${{config.profiler.events}}
                             args: ${{config.profiler.args}}
+            # epsilon (helpers/epsilon.yml): first heap dump now (window load) or in the pause before the load
+            # phase (window steady)
+            - regex: "^epsilon$"
+              then:
+                - read-state: ${{config.profiler.window}}
+                  then:
+                    - regex: "^load$"
+                      then:
+                        - script: epsilon-dump
+                          with:
+                            pid: ${{JVM_PID}}
+                            name: start
+                      else:
+                        - script:
+                            name: epsilon-dump-delayed
+                            async: true
+                          with:
+                            pid: ${{JVM_PID}}
         - signal: LOAD_STEADY_STATE_START
         # stdout AND stderr to the log: with `2>&1 >log`, stderr (SLF4J/JDK warnings of the Hyperfoil JVM) went to
         # the qDup terminal while qDup was reading the exit code of this command, and the run hung
@@ -706,6 +725,14 @@ scripts:
         # bpf: detach right after the load, while the JVM (and its code cache) is still alive
         - read-state: ${{config.profiler.name}}
           then:
+            # epsilon: second heap dump, once the first one has finished
+            - regex: "^epsilon$"
+              then:
+                - wait-for: EPSILON_START_DONE
+                - script: epsilon-dump
+                  with:
+                    pid: ${{JVM_PID}}
+                    name: end
             - regex: "^bpf$"
               then:
                 - script: bpf-stop

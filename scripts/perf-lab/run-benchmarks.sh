@@ -64,15 +64,20 @@ help() {
   echo "  --output-dir <OUTPUT_DIR>                               The directory containing the run output"
   echo "                                                              Default: ${OUTPUT_DIR}"
   echo "  --profiler <PROFILER>                                   Enable profiling"
-  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph, bpf"
+  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph, bpf, epsilon"
   echo "                                                              'jfr' and 'flamegraph' use async-profiler. 'syncjfr' uses the built-in JVM Java Flight Recorder (JFR)."
   echo "                                                              'bpf' counts allocations per HotSpot entry point with bpftrace uprobes (Linux, root, uprobes; see helpers/bpf.yml)."
+  echo "                                                              'epsilon' takes two heap dumps (jcmd GC.heap_dump) around the load window, for runs with"
+  echo "                                                              -XX:+UseEpsilonGC; needs --epsilon-dump-dir (see helpers/epsilon.yml)."
   echo "                                                              Default: ${PROFILER}"
   echo "  --profiler-events <EVENTS>                              async-profiler events (jfr, flamegraph)"
   echo "                                                              Default: ${PROFILER_EVENTS}"
   echo "  --profiler-args <ARGS>                                  extra asprof options (jfr, flamegraph), e.g. '--alloc 1 --cstack vmx'"
   echo "  --profiler-window <steady|load>                         async-profiler window: 'steady' = 10 s, 10 s into the load;"
   echo "                                                              'load' = the whole load, warm-up included (as with bpf)"
+  echo "                                                              epsilon: 'steady' = first dump in the pause before the load phase;"
+  echo "                                                              'load' = first dump before the warm-up"
+  echo "  --epsilon-dump-dir <DIR>                                Absolute directory for the epsilon heap dumps (on <HOST>)"
   echo "                                                              Default: ${PROFILER_WINDOW}"
   echo "  --async-profiler-home <DIR>                             use this async-profiler build (with bin/asprof, lib/) instead of"
   echo "                                                              downloading a release (JDK 28 needs a build newer than 4.6)"
@@ -163,6 +168,7 @@ print_values() {
   echo "  PROFILER_ARGS: $PROFILER_ARGS"
   echo "  PROFILER_WINDOW: $PROFILER_WINDOW"
   echo "  ASYNC_PROFILER_HOME: $ASYNC_PROFILER_HOME"
+  echo "  EPSILON_DUMP_DIR: $EPSILON_DUMP_DIR"
   echo "  QUARKUS_BUILD_CONFIG_ARGS: $QUARKUS_BUILD_CONFIG_ARGS"
   echo "  QUARKUS_VERSION: $QUARKUS_VERSION"
   echo "  RUNTIMES: ${RUNTIMES[@]}"
@@ -306,6 +312,7 @@ ${JBANG_CMD} io.hyperfoil.tools:qDup:0.11.0 \
     -S config.profiler.args="${PROFILER_ARGS}" \
     -S config.profiler.window="${PROFILER_WINDOW}" \
     -S config.profiler.async_profiler_home="${ASYNC_PROFILER_HOME}" \
+    -S config.profiler.epsilon_dump_dir="${EPSILON_DUMP_DIR}" \
     -S config.repo.branch=${SCM_REPO_BRANCH} \
     -S config.repo.url=${SCM_REPO_URL} \
     -S config.repo.scenario=${SCENARIO} \
@@ -353,6 +360,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   PROFILER_ARGS=""
   PROFILER_WINDOW="steady"
   ASYNC_PROFILER_HOME=""
+  EPSILON_DUMP_DIR=""
   QUARKUS_BUILD_CONFIG_ARGS=""
   QUARKUS_VERSION=""
   ALLOWED_RUNTIMES=("quarkus3-jvm" "quarkus3-leyden" "quarkus3-virtual" "quarkus3-virtual-leyden" "quarkus3-native" "spring3-jvm" "spring3-leyden" "spring3-virtual" "spring3-virtual-leyden" "spring3-jvm-aot" "spring3-native" "spring4-jvm" "spring4-leyden" "spring4-virtual" "spring4-virtual-leyden" "spring4-jvm-aot" "spring4-native")
@@ -471,10 +479,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         ;;
 
       --profiler)
-        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph|bpf)$ ]]; then
+        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph|bpf|epsilon)$ ]]; then
           PROFILER="$2"
         else
-          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf)!!"
+          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf, epsilon)!!"
           exit_abnormal
         fi
         shift 2
@@ -502,6 +510,11 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 
       --async-profiler-home)
         ASYNC_PROFILER_HOME="$(realpath "$2")"
+        shift 2
+        ;;
+
+      --epsilon-dump-dir)
+        EPSILON_DUMP_DIR="$2"
         shift 2
         ;;
 
@@ -620,6 +633,11 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         ;;
     esac
   done
+
+  if [[ "$PROFILER" == "epsilon" && "$EPSILON_DUMP_DIR" != /* ]]; then
+    echo "!! [ERROR] --profiler epsilon needs --epsilon-dump-dir with an absolute directory!!"
+    exit_abnormal
+  fi
 
   # Strip measure-build-times from TESTS_TO_RUN - it always runs during the build phase
   filtered_tests=()

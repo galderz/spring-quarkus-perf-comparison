@@ -1,0 +1,54 @@
+name: epsilon
+# Allocation counts from heap dumps with Epsilon GC (config.profiler.name == epsilon).
+#
+# Epsilon never frees memory, so a heap dump holds every object allocated before it. Two dumps, at the start and at
+# the end of a window, give the instances allocated in between. The caller (colata/mw-valhalla-999
+# run-benchmark.sh --mode epsilon) runs the app with -XX:+UseEpsilonGC -XX:+ExitOnOutOfMemoryError and a heap large
+# enough for warm-up plus load, runs JOL heapdump-stats on both dumps and divides by the requests of the window
+# (Hyperfoil all.json).
+#
+# config.profiler.window:
+#   load    first dump once the app has started, before any request (warm-up and load)
+#   steady  first dump in the pause between the warm-up and the load phase (load phase only):
+#           config.profiler.epsilon_start_delay after the load generator starts (default 135s = warm-up 2m + half of
+#           the 30s pause in load-tests/load-test-fixed-threads-read-all.hf.yml)
+# The second dump is taken right after the load generator exits, after the first dump has finished.
+#
+# Dumps go to config.profiler.epsilon_dump_dir (absolute; the run directory of the caller), not to the harness logs:
+#   epsilon.<runtime>-<iteration>.start.hprof
+#   epsilon.<runtime>-<iteration>.end.hprof
+# jcmd is the one next to the java on the PATH, i.e. of the JDK the app runs on. HotSpot never overwrites an
+# existing dump file, so a leftover file of the same name fails the dump (and the run).
+scripts:
+  # dump now; signals EPSILON_START_DONE after a start dump
+  epsilon-dump:
+    - sh: test -d "${{config.profiler.epsilon_dump_dir}}" && echo "EPSILON_DIR""_OK" || echo "missing"
+      then:
+        - regex: "EPSILON_DIR_OK"
+          else:
+            - abort: config.profiler.epsilon_dump_dir '${{config.profiler.epsilon_dump_dir}}' is not a directory
+    - log: Epsilon heap dump (${{name}}) of pid ${{pid}}
+    - sh: >
+        "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.heap_dump -all
+        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof
+      timer:
+        30m:
+          - abort: the ${{name}} heap dump did not finish within 30 minutes
+      then:
+        - regex: "Heap dump file created"
+          else:
+            - abort: the ${{name}} heap dump failed (see run.log)
+    - read-state: ${{name}}
+      then:
+        - regex: "^start$"
+          then:
+            - signal: EPSILON_START_DONE
+
+  # window steady: wait for the load generator to start, then for the warm-up to end
+  epsilon-dump-delayed:
+    - wait-for: LOAD_STEADY_STATE_START
+    - sleep: ${{config.profiler.epsilon_start_delay:135s}}
+    - script: epsilon-dump
+      with:
+        pid: ${{pid}}
+        name: start
