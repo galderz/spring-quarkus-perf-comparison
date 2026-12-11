@@ -1,0 +1,7 @@
+7f0020000000 3000 [c2] org.acme.FruitResource::list
+7f0020004000 3000 [c2] org.acme.FruitMapper::toDto
+7f0020008000 3000 [c2] io.opentelemetry.Attr::put
+7f002000c000 3000 [c2] org.hibernate.Loader::load
+7f0020010000 3000 [c2] java.util.HashMap::putVal
+7f0020014000 3000 Interpreter
+7f0020018000 3000 [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply

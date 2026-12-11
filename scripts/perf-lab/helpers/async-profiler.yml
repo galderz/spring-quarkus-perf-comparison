@@ -78,7 +78,7 @@ scripts:
   # For a JFR recording with allocation events, also writes the allocation stacks with exact frame types,
   # bcis and lines (<file>.alloc.collapsed, scripts/async-profiler/JfrAllocCollapsed.java; not jfrconv's
   # collapsed output, which merges C1/C2/interpreted variants of a frame by majority vote) and a report in
-  # the format of the bpf report (<file>.alloc.txt, scripts/async-profiler/ap-alloc-report.py).
+  # the format of the bpf report (<file>.alloc.txt, scripts/async-profiler/ApAllocReport.java).
   # `asprof metrics` before stopping shows samples_skipped_total: events async-profiler did not record
   # (~23% in the quarkus3-jvm runs, roughly uniform, cause under investigation). JFR chunk switches lose
   # events too (avoid with --chunksize 100g). The counts are a large sample, not exact.
@@ -104,7 +104,7 @@ scripts:
               timer:
                 30m:
                   - abort: JfrAllocCollapsed did not finish within 30 minutes
-            - sh: python3 ${{HELPER_SCRIPTS_DIR}}/async-profiler/ap-alloc-report.py ${{AP_OUT}}.alloc.collapsed > ${{AP_OUT}}.alloc.txt
+            - sh: java ${{HELPER_SCRIPTS_DIR}}/async-profiler/ApAllocReport.java ${{AP_OUT}}.alloc.collapsed > ${{AP_OUT}}.alloc.txt
             - sh: sed -n '1,/^C2 allocation sites/p' ${{AP_OUT}}.alloc.txt
             - download: ${{AP_OUT}}.alloc.collapsed
             - download: ${{AP_OUT}}.alloc.txt

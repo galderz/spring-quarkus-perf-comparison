@@ -1,0 +1,135 @@
+Instance allocations by HotSpot entry point (exact counts with -XX:-UseTLAB)
+  ANY Runtime1::buffer_value_args                           5694330   22.2%
+  C1  Runtime1::new_instance                                5361485   20.9%
+  INT InterpreterRuntime::read_flat_field                   4071795   15.9%
+  C2  OptoRuntime::new_instance_C                           3687594   14.4%
+  INT InterpreterRuntime::_new                              3476982   13.6%
+  ANY SharedRuntime::store_value_type_fields_to_buf         1808246    7.1%
+  C2  Deoptimization::realloc_objects                       1515630    5.9%
+  ctx 99                                                       3576    0.0%
+  total                                                    25619638
+  (259 allocations in the first 500 ms after attaching were not counted)
+
+Boxed primitive classes: allocations by entry point
+  java.lang.Short               4064277   15.9% of all
+      ANY Runtime1::buffer_value_args                            648140   15.9%
+      C1  Runtime1::new_instance                                 555764   13.7%
+      INT InterpreterRuntime::read_flat_field                    808325   19.9%
+      C2  OptoRuntime::new_instance_C                            825540   20.3%
+      INT InterpreterRuntime::_new                               446213   11.0%
+      ANY SharedRuntime::store_value_type_fields_to_buf          780295   19.2%
+  java.lang.Long                3305308   12.9% of all
+      ANY Runtime1::buffer_value_args                            417279   12.6%
+      C1  Runtime1::new_instance                                 220471    6.7%
+      INT InterpreterRuntime::read_flat_field                    699387   21.2%
+      C2  OptoRuntime::new_instance_C                            700239   21.2%
+      INT InterpreterRuntime::_new                               695355   21.0%
+      ANY SharedRuntime::store_value_type_fields_to_buf           66848    2.0%
+      C2  Deoptimization::realloc_objects                        505729   15.3%
+  java.lang.Boolean             3088295   12.1% of all
+      ANY Runtime1::buffer_value_args                            141873    4.6%
+      C1  Runtime1::new_instance                                 853711   27.6%
+      INT InterpreterRuntime::read_flat_field                    896934   29.0%
+      C2  OptoRuntime::new_instance_C                             78864    2.6%
+      INT InterpreterRuntime::_new                               852375   27.6%
+      ANY SharedRuntime::store_value_type_fields_to_buf          264538    8.6%
+  java.lang.Double              1677060    6.5% of all
+      C1  Runtime1::new_instance                                 818086   48.8%
+      INT InterpreterRuntime::read_flat_field                     32097    1.9%
+      C2  OptoRuntime::new_instance_C                            305625   18.2%
+      INT InterpreterRuntime::_new                                81485    4.9%
+      ANY SharedRuntime::store_value_type_fields_to_buf          427479   25.5%
+      C2  Deoptimization::realloc_objects                         12288    0.7%
+  java.lang.Integer             1397722    5.5% of all
+      C1  Runtime1::new_instance                                 400701   28.7%
+      INT InterpreterRuntime::read_flat_field                    255959   18.3%
+      C2  OptoRuntime::new_instance_C                            149905   10.7%
+      INT InterpreterRuntime::_new                               354359   25.4%
+      ANY SharedRuntime::store_value_type_fields_to_buf          233222   16.7%
+      ctx 99                                                       3576    0.3%
+
+C2 allocation sites of boxed classes (OptoRuntime::new_instance_C), % of that class's C2 allocations
+  java.lang.Boolean            391559   38.9%  in  Interpreter
+  java.lang.Integer            357004   25.7%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long               343465   34.9%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            330518   23.8%  in  [c2] org.acme.FruitResource::list
+  java.lang.Boolean            328888   32.7%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            320376   23.0%  in  Interpreter
+  java.lang.Long               295345   30.0%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long               267155   27.1%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Integer            258542   18.6%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Boolean            235073   23.4%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Integer            124904    9.0%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Long                78854    8.0%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Boolean             50981    5.1%  in  [c2] org.hibernate.Loader::load
+
+Callers of SharedRuntime::store_value_type_fields_to_buf for boxed classes (Interpreter or compiled method)
+  java.lang.Integer            427382   35.7%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Integer            391692   32.7%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            378589   31.6%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long               304373   42.3%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Boolean            278872   43.1%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Long               196661   27.3%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Long               183113   25.4%  in  Interpreter
+  java.lang.Boolean            176208   27.3%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Boolean            145811   22.6%  in  Interpreter
+  java.lang.Boolean             43669    6.8%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Long                22943    3.2%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long                12608    1.8%  in  [c2] org.acme.FruitResource::list
+  java.lang.Boolean              1986    0.3%  in  [c2] org.hibernate.Loader::load
+
+C1 allocation sites of boxed classes (Runtime1::new_instance), % of that class's C1 allocations
+  java.lang.Integer            635847   63.0%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Long               528522   67.5%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Boolean            523967   66.1%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Integer            208462   20.7%  in  [c2] org.acme.FruitResource::list
+  java.lang.Long               200061   25.6%  in  [c2] java.util.HashMap::putVal
+  java.lang.Integer            164320   16.3%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Boolean            152127   19.2%  in  0x7f0020100000 (unresolved: code no longer in the code cache?)
+  java.lang.Boolean            116933   14.7%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long                54365    6.9%  in  [c2] org.acme.FruitResource::list
+
+'VM other runtime path' allocations of boxed classes by native caller (frames below allocate_instance)
+  java.lang.Long                 2344  SharedRuntime::allocate_value_types(JavaThread*, Method*, bool)
+  java.lang.Integer               915  Runtime1::buffer_value_args(JavaThread*, Method*) < Runtime1::buffer_value_args_no_receiver(JavaThread*) < 0x7f00abcd
+
+Top (entry point, class)
+  INT InterpreterRuntime::read_flat_field            java.lang.Boolean                                        896934
+  ANY Runtime1::buffer_value_args                    jdk.internal.vm.Continuation                             896193
+  ANY Runtime1::buffer_value_args                    java.util.HashMap$Node                                   860834
+  C1  Runtime1::new_instance                         java.util.HashMap$Node                                   859214
+  C2  Deoptimization::realloc_objects                java.lang.String                                         856046
+  C1  Runtime1::new_instance                         java.lang.Boolean                                        853711
+  INT InterpreterRuntime::_new                       java.lang.Boolean                                        852375
+  C2  OptoRuntime::new_instance_C                    java.lang.Short                                          825540
+  C1  Runtime1::new_instance                         java.lang.Double                                         818086
+  INT InterpreterRuntime::read_flat_field            java.lang.Short                                          808325
+  ANY SharedRuntime::store_value_type_fields_to_buf  java.lang.Short                                          780295
+  ANY Runtime1::buffer_value_args                    java.lang.String                                         760251
+  C1  Runtime1::new_instance                         org.acme.Fruit                                           743898
+  INT InterpreterRuntime::_new                       org.hibernate.engine.spi.EntityKey                       733906
+  INT InterpreterRuntime::read_flat_field            io.opentelemetry.sdk.Attr$$Lambda.0x00007f00a1b2c3d4       726535
+  C2  OptoRuntime::new_instance_C                    java.lang.Long                                           700239
+  INT InterpreterRuntime::read_flat_field            java.lang.Long                                           699387
+  INT InterpreterRuntime::_new                       java.lang.Long                                           695355
+  ANY Runtime1::buffer_value_args                    java.util.ArrayList                                      676875
+  C2  OptoRuntime::new_instance_C                    org.hibernate.engine.spi.EntityKey                       670162
+
+Top C2 allocation sites, all classes (OptoRuntime::new_instance_C)
+  java.lang.Boolean            391559   38.9%  in  Interpreter
+  org.acme.Fruit               361826   36.0%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            357004   25.7%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long               343465   34.9%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            330518   23.8%  in  [c2] org.acme.FruitResource::list
+  java.lang.Boolean            328888   32.7%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Integer            320376   23.0%  in  Interpreter
+  java.lang.Long               295345   30.0%  in  [c2] org.hibernate.Loader::load
+  java.lang.Long               267155   27.1%  in  [c2] org.acme.FruitMapper::toDto
+  java.lang.Integer            258542   18.6%  in  [c2] io.opentelemetry.Attr::put
+  org.acme.Fruit               244456   24.3%  in  Interpreter
+  java.lang.Boolean            235073   23.4%  in  [c2] org.acme.FruitMapper::toDto
+  org.acme.Fruit               200798   20.0%  in  [c2] org.acme.FruitMapper::toDto
+  org.acme.Fruit               197885   19.7%  in  [c2] org.acme.FruitResource::list
+  java.lang.Integer            124904    9.0%  in  [c2] io.micrometer.Timer$$Lambda/0x00007f00aabb0011::apply
+  java.lang.Long                78854    8.0%  in  [c2] io.opentelemetry.Attr::put
+  java.lang.Boolean             50981    5.1%  in  [c2] org.hibernate.Loader::load

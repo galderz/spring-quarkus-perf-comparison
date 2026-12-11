@@ -1,0 +1,90 @@
+(no perf map: C2 sites stay unresolved)
+
+Instance allocations by HotSpot entry point (exact counts with -XX:-UseTLAB)
+  ANY Runtime1::buffer_value_args                           5694330   22.2%
+  C1  Runtime1::new_instance                                5361485   20.9%
+  INT InterpreterRuntime::read_flat_field                   4071795   15.9%
+  C2  OptoRuntime::new_instance_C                           3687594   14.4%
+  INT InterpreterRuntime::_new                              3476982   13.6%
+  ANY SharedRuntime::store_value_type_fields_to_buf         1808246    7.1%
+  C2  Deoptimization::realloc_objects                       1515630    5.9%
+  ctx 99                                                       3576    0.0%
+  total                                                    25619638
+  (259 allocations in the first 500 ms after attaching were not counted)
+
+Boxed primitive classes: allocations by entry point
+  java.lang.Short               4064277   15.9% of all
+      ANY Runtime1::buffer_value_args                            648140   15.9%
+      C1  Runtime1::new_instance                                 555764   13.7%
+      INT InterpreterRuntime::read_flat_field                    808325   19.9%
+      C2  OptoRuntime::new_instance_C                            825540   20.3%
+      INT InterpreterRuntime::_new                               446213   11.0%
+      ANY SharedRuntime::store_value_type_fields_to_buf          780295   19.2%
+  java.lang.Long                3305308   12.9% of all
+      ANY Runtime1::buffer_value_args                            417279   12.6%
+      C1  Runtime1::new_instance                                 220471    6.7%
+      INT InterpreterRuntime::read_flat_field                    699387   21.2%
+      C2  OptoRuntime::new_instance_C                            700239   21.2%
+      INT InterpreterRuntime::_new                               695355   21.0%
+      ANY SharedRuntime::store_value_type_fields_to_buf           66848    2.0%
+      C2  Deoptimization::realloc_objects                        505729   15.3%
+  java.lang.Boolean             3088295   12.1% of all
+      ANY Runtime1::buffer_value_args                            141873    4.6%
+      C1  Runtime1::new_instance                                 853711   27.6%
+      INT InterpreterRuntime::read_flat_field                    896934   29.0%
+      C2  OptoRuntime::new_instance_C                             78864    2.6%
+      INT InterpreterRuntime::_new                               852375   27.6%
+      ANY SharedRuntime::store_value_type_fields_to_buf          264538    8.6%
+  java.lang.Double              1677060    6.5% of all
+      C1  Runtime1::new_instance                                 818086   48.8%
+      INT InterpreterRuntime::read_flat_field                     32097    1.9%
+      C2  OptoRuntime::new_instance_C                            305625   18.2%
+      INT InterpreterRuntime::_new                                81485    4.9%
+      ANY SharedRuntime::store_value_type_fields_to_buf          427479   25.5%
+      C2  Deoptimization::realloc_objects                         12288    0.7%
+  java.lang.Integer             1397722    5.5% of all
+      C1  Runtime1::new_instance                                 400701   28.7%
+      INT InterpreterRuntime::read_flat_field                    255959   18.3%
+      C2  OptoRuntime::new_instance_C                            149905   10.7%
+      INT InterpreterRuntime::_new                               354359   25.4%
+      ANY SharedRuntime::store_value_type_fields_to_buf          233222   16.7%
+      ctx 99                                                       3576    0.3%
+
+C2 allocation sites of boxed classes (OptoRuntime::new_instance_C), % of that class's C2 allocations
+  java.lang.Boolean            391559   38.9%  in  0x7f0020014100 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            357004   25.7%  in  0x7f002000c100 (unresolved: code no longer in the code cache?)
+  java.lang.Long               343465   34.9%  in  0x7f0020018500 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            330518   23.8%  in  0x7f0020000100 (unresolved: code no longer in the code cache?)
+  java.lang.Boolean            328888   32.7%  in  0x7f0020018100 (unresolved: code no longer in the code cache?)
+
+Callers of SharedRuntime::store_value_type_fields_to_buf for boxed classes (Interpreter or compiled method)
+  java.lang.Integer            391692   32.7%  in  0x7f0020018300 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            385705   32.2%  in  0x7f0020008100 (unresolved: code no longer in the code cache?)
+  java.lang.Long               304373   42.3%  in  0x7f0020008500 (unresolved: code no longer in the code cache?)
+  java.lang.Boolean            278872   43.1%  in  0x7f0020018300 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            252908   21.1%  in  0x7f002000c100 (unresolved: code no longer in the code cache?)
+
+C1 allocation sites of boxed classes (Runtime1::new_instance), % of that class's C1 allocations
+  java.lang.Integer            395095   39.2%  in  0x7f0020018100 (unresolved: code no longer in the code cache?)
+  java.lang.Boolean            349988   44.1%  in  0x7f0020004500 (unresolved: code no longer in the code cache?)
+  java.lang.Long               304355   38.9%  in  0x7f0020018300 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            240752   23.9%  in  0x7f0020018500 (unresolved: code no longer in the code cache?)
+  java.lang.Long               224167   28.6%  in  0x7f0020018500 (unresolved: code no longer in the code cache?)
+
+'VM other runtime path' allocations of boxed classes by native caller (frames below allocate_instance)
+  java.lang.Long                 2344  SharedRuntime::allocate_value_types(JavaThread*, Method*, bool)
+  java.lang.Integer               915  Runtime1::buffer_value_args(JavaThread*, Method*) < Runtime1::buffer_value_args_no_receiver(JavaThread*) < 0x7f00abcd
+
+Top (entry point, class)
+  INT InterpreterRuntime::read_flat_field            java.lang.Boolean                                        896934
+  ANY Runtime1::buffer_value_args                    jdk.internal.vm.Continuation                             896193
+  ANY Runtime1::buffer_value_args                    java.util.HashMap$Node                                   860834
+  C1  Runtime1::new_instance                         java.util.HashMap$Node                                   859214
+  C2  Deoptimization::realloc_objects                java.lang.String                                         856046
+
+Top C2 allocation sites, all classes (OptoRuntime::new_instance_C)
+  java.lang.Boolean            391559   38.9%  in  0x7f0020014100 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            357004   25.7%  in  0x7f002000c100 (unresolved: code no longer in the code cache?)
+  java.lang.Long               343465   34.9%  in  0x7f0020018500 (unresolved: code no longer in the code cache?)
+  org.acme.Fruit               331478   33.0%  in  0x7f0020018100 (unresolved: code no longer in the code cache?)
+  java.lang.Integer            330518   23.8%  in  0x7f0020000100 (unresolved: code no longer in the code cache?)

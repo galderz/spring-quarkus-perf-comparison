@@ -1,0 +1,168 @@
+Instance allocations by HotSpot entry point (async-profiler alloc, cstack=vmx; exact with --alloc 1 -XX:-UseTLAB)
+  VM  other runtime path                                      3434560   37.6%    16.355/req
+  VM  other runtime path (no Java frame)                      1038247   11.4%     4.944/req
+  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)         992165   10.9%     4.725/req
+  INT InterpreterRuntime::read_flat_field                      929993   10.2%     4.429/req
+  ANY SharedRuntime::store_value_type_fields_to_buf            916071   10.0%     4.362/req
+  C1  Runtime1::new_instance                                   580127    6.3%     2.763/req
+  INT InterpreterRuntime::_new                                 554301    6.1%     2.640/req
+  C1  Runtime1::buffer_value_args(JavaThread*)                 469492    5.1%     2.236/req
+  C2  OptoRuntime::new_instance_C                              226356    2.5%     1.078/req
+  total                                                       9141312    43.530/req
+  (+ 4266217 array allocations, not counted by the bpf profiler)
+  (210000 requests)
+
+Boxed primitive classes: allocations by entry point
+  java.lang.Short               2310877   25.3% of all    11.004/req
+      VM  other runtime path                                  1224670   53.0%
+      VM  other runtime path (no Java frame)                   112360    4.9%
+      C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)     334302   14.5%
+      INT InterpreterRuntime::read_flat_field                  189484    8.2%
+      ANY SharedRuntime::store_value_type_fields_to_buf        148553    6.4%
+      C1  Runtime1::new_instance                               110158    4.8%
+      INT InterpreterRuntime::_new                              74673    3.2%
+      C2  OptoRuntime::new_instance_C                          116677    5.0%
+  java.lang.Integer             2051163   22.4% of all     9.767/req
+      VM  other runtime path                                  1027302   50.1%
+      VM  other runtime path (no Java frame)                    69942    3.4%
+      C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)     188024    9.2%
+      INT InterpreterRuntime::read_flat_field                  293831   14.3%
+      C1  Runtime1::new_instance                                73006    3.6%
+      INT InterpreterRuntime::_new                             195834    9.5%
+      C1  Runtime1::buffer_value_args(JavaThread*)             173546    8.5%
+      C2  OptoRuntime::new_instance_C                           29678    1.4%
+  java.lang.Long                2148225   23.5% of all    10.230/req
+      VM  other runtime path                                   763122   35.5%
+      VM  other runtime path (no Java frame)                   215728   10.0%
+      C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)     335138   15.6%
+      INT InterpreterRuntime::read_flat_field                  295261   13.7%
+      ANY SharedRuntime::store_value_type_fields_to_buf        225604   10.5%
+      C1  Runtime1::new_instance                               247809   11.5%
+      C2  OptoRuntime::new_instance_C                           65563    3.1%
+  java.lang.Boolean             1078821   11.8% of all     5.137/req
+      VM  other runtime path                                   150384   13.9%
+      VM  other runtime path (no Java frame)                   230042   21.3%
+      INT InterpreterRuntime::read_flat_field                   50046    4.6%
+      ANY SharedRuntime::store_value_type_fields_to_buf         75653    7.0%
+      C1  Runtime1::new_instance                                66275    6.1%
+      INT InterpreterRuntime::_new                             277929   25.8%
+      C1  Runtime1::buffer_value_args(JavaThread*)             228492   21.2%
+
+C2 allocation sites of boxed classes (OptoRuntime::new_instance_C) by compilation unit, % of that class's C2 allocations
+  java.lang.Short         116677  100.0%  in  org.acme.FruitMapper.toDto [C2]
+  java.lang.Long           35695   54.4%  in  io.opentelemetry.Attr.put [C2]
+  java.lang.Long           29868   45.6%  in  Interpreter
+  java.lang.Integer        29678  100.0%  in  java.lang.Integer.valueOf [C2]
+
+Callers of SharedRuntime::store_value_type_fields_to_buf for boxed classes (Interpreter or compiled method)
+  java.lang.Long          194378   86.2%  in  java.lang.Integer.valueOf [C1]
+  java.lang.Short         146964   98.9%  in  Interpreter
+  java.lang.Boolean        53582   70.8%  in  io.opentelemetry.Attr.put [C2]
+  java.lang.Boolean        22071   29.2%  in  java.util.HashMap.putVal [C2]
+  java.lang.Long           17071    7.6%  in  Interpreter
+  java.lang.Long           14155    6.3%  in  org.acme.FruitResource.list [C2]
+  java.lang.Short           1589    1.1%  in  io.opentelemetry.Attr.put [?]
+
+Boxed classes: allocation stacks (compilation unit > inlined frames down to the allocating frame :line; < up to 2 callers of the compilation unit, (i) = inlined)
+  java.lang.Short  (2310877)
+       189484   8.2%  INT InterpreterRuntime::read_flat_field   org.hibernate.Loader.load [C2]
+        at   org.hibernate.Loader.load:88@3
+        from org.acme.FruitResource.list:40@12 < io.opentelemetry.Attr.put:44@12
+       187099   8.1%  VM  other runtime path   Interpreter
+        at   java.util.HashMap.putVal:635@29
+        from io.opentelemetry.Attr.put:44@12 < java.util.HashMap.putVal:635@29
+       186725   8.1%  VM  other runtime path   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply [C2]
+        at   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        from io.opentelemetry.Attr.put:44@12(i) < io.opentelemetry.Attr.put:44@12
+       174695   7.6%  VM  other runtime path   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply [C2]
+        at   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        from java.lang.Integer.valueOf:1082@21
+       163919   7.1%  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)   Interpreter
+        at   org.hibernate.Loader.load:88@3 > org.acme.FruitResource.list:40@12 > io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        from io.opentelemetry.Attr.put:44@12 < java.util.HashMap.putVal:635@29(i)
+       146964   6.4%  ANY SharedRuntime::store_value_type_fields_to_buf   Interpreter
+        at   org.hibernate.Loader.load:88@3
+        from io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+       131989   5.7%  VM  other runtime path   Interpreter
+        at   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        from org.acme.FruitResource.list:40@12 < io.opentelemetry.Attr.put:44@12
+  java.lang.Integer  (2051163)
+       195834   9.5%  INT InterpreterRuntime::_new   Interpreter
+        at   org.acme.FruitMapper.toDto:22@14 > org.acme.FruitResource.list:40@12
+       194782   9.5%  VM  other runtime path   Interpreter
+        at   org.hibernate.Loader.load:88@3
+        from org.acme.FruitMapper.toDto:22@14 < org.hibernate.Loader.load:88@3
+       188024   9.2%  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)   io.opentelemetry.Attr.put [?]
+        at   io.opentelemetry.Attr.put:44@12 > java.util.HashMap.putVal:635@29 > io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5 > java.lang.Integer.valueOf:1082@21
+       173546   8.5%  C1  Runtime1::buffer_value_args(JavaThread*)   java.util.HashMap.putVal [C1]
+        at   java.util.HashMap.putVal:635@29 > java.lang.Integer.valueOf:1082@21
+        from java.util.HashMap.putVal:635@29 < org.acme.FruitResource.list:40@12
+       152561   7.4%  INT InterpreterRuntime::read_flat_field   Interpreter
+        at   io.opentelemetry.Attr.put:44@12
+        from org.acme.FruitResource.list:40@12
+       152397   7.4%  VM  other runtime path   org.acme.FruitResource.list [C2]
+        at   org.acme.FruitResource.list:40@12
+        from org.hibernate.Loader.load:88@3(i) < org.hibernate.Loader.load:88@3
+       141270   6.9%  INT InterpreterRuntime::read_flat_field   Interpreter
+        at   org.hibernate.Loader.load:88@3
+        from org.acme.FruitResource.list:40@12 < io.opentelemetry.Attr.put:44@12(i)
+  java.lang.Long  (2148225)
+       215728  10.0%  VM  other runtime path (no Java frame)   -
+        at   -
+       195874   9.1%  VM  other runtime path   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply [C2]
+        at   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5 > java.util.HashMap.putVal:635@29
+        from org.acme.FruitResource.list:40@12
+       194378   9.0%  ANY SharedRuntime::store_value_type_fields_to_buf   java.lang.Integer.valueOf [C1]
+        at   java.lang.Integer.valueOf:1082@21 > io.opentelemetry.Attr.put:44@12
+        from io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5(i) < org.acme.FruitMapper.toDto:22@14
+       161446   7.5%  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*)   org.acme.FruitResource.list [C2]
+        at   org.acme.FruitResource.list:40@12
+        from io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5 < java.lang.Integer.valueOf:1082@21
+       142948   6.7%  VM  other runtime path   org.acme.FruitResource.list [C1]
+        at   org.acme.FruitResource.list:40@12
+       140648   6.5%  C1  Runtime1::new_instance   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply [C1]
+        at   io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        from java.lang.Integer.valueOf:1082@21 < java.util.HashMap.putVal:635@29
+       140122   6.5%  VM  other runtime path   Interpreter
+        at   io.opentelemetry.Attr.put:44@12 > java.lang.Integer.valueOf:1082@21 > org.hibernate.Loader.load:88@3 > org.acme.FruitResource.list:40@12 > java.util.HashMap.putVal:635@29
+  java.lang.Boolean  (1078821)
+       230042  21.3%  VM  other runtime path (no Java frame)   -
+        at   -
+       198793  18.4%  INT InterpreterRuntime::_new   org.hibernate.Loader.load [C2]
+        at   org.hibernate.Loader.load:88@3
+        from java.util.HashMap.putVal:635@29
+       131213  12.2%  VM  other runtime path   Interpreter
+        at   org.hibernate.Loader.load:88@3
+       122362  11.3%  C1  Runtime1::buffer_value_args(JavaThread*)   org.acme.FruitMapper.toDto [C1]
+        at   org.acme.FruitMapper.toDto:22@14
+        from org.hibernate.Loader.load:88@3 < org.acme.FruitResource.list:40@12
+        79136   7.3%  INT InterpreterRuntime::_new   org.acme.FruitResource.list [C2]
+        at   org.acme.FruitResource.list:40@12
+        from io.opentelemetry.Attr.put:44@12 < org.acme.FruitMapper.toDto:22@14
+        69297   6.4%  C1  Runtime1::buffer_value_args(JavaThread*)   org.acme.FruitMapper.toDto [C1]
+        at   org.acme.FruitMapper.toDto:22@14
+        from org.acme.FruitResource.list:40@12 < io.micrometer.Timer$$Lambda.0x00007f00aabb0011.apply@5
+        66275   6.1%  C1  Runtime1::new_instance   Interpreter
+        at   io.opentelemetry.Attr.put:44@12
+        from java.util.HashMap.putVal:635@29 < org.acme.FruitMapper.toDto:22@14(i)
+
+Consistency: tier of the compilation unit vs the allocating entry point (a C2 runtime entry below a frame labelled C1, or vice versa, means async-profiler mislabelled the frame or lost one)
+  C1  Runtime1::new_instance                         below a Interpreter  frame     249439  (2.729% of all)
+  C1  Runtime1::new_instance                         below a C2           frame      82879  (0.907% of all)
+  C2  OptoRuntime::new_instance_C                    below a Interpreter  frame      44306  (0.485% of all)
+
+Top (entry point, class)
+  VM  other runtime path                             java.lang.Short                                                 1224670     5.832/req
+  VM  other runtime path                             java.lang.Integer                                               1027302     4.892/req
+  VM  other runtime path                             java.lang.Long                                                   763122     3.634/req
+  ANY SharedRuntime::store_value_type_fields_to_buf  org.acme.Fruit                                                   466261     2.220/req
+  VM  other runtime path (no Java frame)             org.acme.Fruit                                                   410175     1.953/req
+  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*) java.lang.Long                                                   335138     1.596/req
+  C2  OptoRuntime::multianewarray2_C(Klass*, int, int, JavaThread*) java.lang.Short                                                  334302     1.592/req
+
+Top C2 allocation sites, all classes (OptoRuntime::new_instance_C)
+  java.lang.Short                              116677  100.0%  in  org.acme.FruitMapper.toDto [C2]
+  java.lang.Long                                35695   54.4%  in  io.opentelemetry.Attr.put [C2]
+  java.lang.Long                                29868   45.6%  in  Interpreter
+  java.lang.Integer                             29678  100.0%  in  java.lang.Integer.valueOf [C2]
+  org.acme.Fruit                                14438  100.0%  in  Interpreter

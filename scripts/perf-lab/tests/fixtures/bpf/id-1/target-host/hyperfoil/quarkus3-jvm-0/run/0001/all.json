@@ -1,0 +1,1 @@
+{"stats": [{"phase": "warmup", "total": {"summary": {"requestCount": 180000}}}, {"phase": "loadTest", "total": {"summary": {"requestCount": 30123}}}]}

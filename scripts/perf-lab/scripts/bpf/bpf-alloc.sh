@@ -15,7 +15,7 @@
 #                                                                         (+ .scopes if present)
 #
 # Requirements: Linux x86_64 with uprobes, root (bpftrace), bpftrace >= 0.20 (tested with 0.26), gdb + the
-# libjvm debug info (offsets only; see "offsets" below), python3 (report), a libjvm.so built with frame
+# libjvm debug info (offsets only; see "offsets" below), java >= 25 on the PATH (report, AllocReport.java), a libjvm.so built with frame
 # pointers (the JDK default on Linux x86_64) and with a symbol table (not stripped).
 #
 # The JVM should run with -XX:-UseTLAB so that every allocation reaches the runtime (exact counts).
@@ -206,7 +206,7 @@ cmd_scopes() {
 
 cmd_report() {
   local prefix="$1"
-  python3 "$HERE/alloc-report.py" "$prefix.raw" "$prefix.perf.map" "$prefix.scopes" > "$prefix.txt"
+  "${JAVA:-java}" "$HERE/AllocReport.java" "$prefix.raw" "$prefix.perf.map" "$prefix.scopes" > "$prefix.txt"
   echo "bpf-alloc: report -> $prefix.txt"
 }
 

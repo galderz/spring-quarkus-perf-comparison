@@ -1,0 +1,430 @@
+A = id: fixtures/bpf/id-1/target-host/bpf-alloc.quarkus3-jvm-0 + fixtures/bpf/id-2/target-host/bpf-alloc.quarkus3-jvm-0, 416542 requests, 52049388 instance allocations (125.0/req)
+B = vc: fixtures/bpf/vc-1/target-host/bpf-alloc.quarkus3-jvm-0, 198766 requests, 36558115 instance allocations (183.9/req)
+
+1. Instance allocations per request by entry point
+                                                                     id/req       vc/req          B-A
+  C1  Runtime1::new_instance                                         21.322       25.105       +3.783
+  INT InterpreterRuntime::_new                                       20.190       35.103      +14.914
+  INT InterpreterRuntime::read_flat_field                            20.182       34.660      +14.478
+  ANY Runtime1::buffer_value_args                                    19.517       15.702       -3.815
+  C2  OptoRuntime::new_instance_C                                    17.907       22.745       +4.837
+  ANY SharedRuntime::store_value_type_fields_to_buf                  15.264       29.904      +14.640
+  C2  Deoptimization::realloc_objects                                10.560       20.688      +10.128
+  VM  other runtime path                                              0.013        0.018       +0.005
+  total                                                             124.956      183.925      +58.969
+
+2. Boxed classes per request, by entry point
+                                                                     id/req       vc/req          B-A
+  java.lang.Boolean                                                  18.553       17.270       -1.282
+      C1  Runtime1::new_instance                                      4.024        0.421       -3.603
+      INT InterpreterRuntime::_new                                    2.051        5.342       +3.291
+      INT InterpreterRuntime::read_flat_field                         3.400        4.881       +1.481
+      ANY Runtime1::buffer_value_args                                 2.545        0.000       -2.545
+      C2  OptoRuntime::new_instance_C                                 1.572        0.428       -1.144
+      ANY SharedRuntime::store_value_type_fields_to_buf               2.791        4.232       +1.440
+      C2  Deoptimization::realloc_objects                             2.169        1.967       -0.202
+  java.lang.Short                                                    16.673       12.958       -3.715
+      C1  Runtime1::new_instance                                      2.530        2.705       +0.175
+      INT InterpreterRuntime::_new                                    3.002        3.331       +0.329
+      INT InterpreterRuntime::read_flat_field                         3.195        3.711       +0.515
+      ANY Runtime1::buffer_value_args                                 1.556        0.416       -1.140
+      C2  OptoRuntime::new_instance_C                                 2.574        0.038       -2.536
+      ANY SharedRuntime::store_value_type_fields_to_buf               3.815        2.757       -1.058
+  java.lang.Long                                                     13.581       18.761       +5.180
+      C1  Runtime1::new_instance                                      2.336        0.252       -2.084
+      INT InterpreterRuntime::_new                                    2.105        3.125       +1.020
+      INT InterpreterRuntime::read_flat_field                         2.628        3.535       +0.907
+      ANY Runtime1::buffer_value_args                                 1.802        0.000       -1.802
+      C2  OptoRuntime::new_instance_C                                 2.616        4.365       +1.750
+      ANY SharedRuntime::store_value_type_fields_to_buf               0.879        3.117       +2.238
+      C2  Deoptimization::realloc_objects                             1.214        4.366       +3.152
+  java.lang.Integer                                                  12.293       20.796       +8.503
+      C1  Runtime1::new_instance                                      2.492        1.421       -1.070
+      INT InterpreterRuntime::_new                                    2.459        4.896       +2.436
+      INT InterpreterRuntime::read_flat_field                         1.734        2.327       +0.593
+      ANY Runtime1::buffer_value_args                                 0.000        2.228       +2.228
+      C2  OptoRuntime::new_instance_C                                 2.150        5.514       +3.364
+      ANY SharedRuntime::store_value_type_fields_to_buf               2.878        2.440       -0.438
+      C2  Deoptimization::realloc_objects                             0.567        1.952       +1.385
+      VM  other runtime path                                          0.013        0.018       +0.005
+  java.lang.Double                                                    7.191       15.757       +8.565
+      C1  Runtime1::new_instance                                      2.041        1.723       -0.318
+      INT InterpreterRuntime::_new                                    2.237        3.722       +1.485
+      INT InterpreterRuntime::read_flat_field                         0.359        0.944       +0.586
+      ANY Runtime1::buffer_value_args                                 0.000        1.703       +1.703
+      C2  OptoRuntime::new_instance_C                                 1.210        2.212       +1.002
+      ANY SharedRuntime::store_value_type_fields_to_buf               1.314        5.452       +4.137
+      C2  Deoptimization::realloc_objects                             0.030        0.000       -0.030
+
+2b. Boxed classes per request by origin (C1 split by the allocating frame when C1 sites are recorded)
+                                                                               id/req       vc/req          B-A
+  java.lang.Integer                                                            12.293       20.796       +8.503
+      C2  OptoRuntime::new_instance_C                                           2.150        5.514       +3.364
+      INT InterpreterRuntime::_new                                              2.459        4.896       +2.436
+      C1  other C1 site (flattened field getfield, see section 4)               4.904        2.328       -2.576
+      ANY SharedRuntime::store_value_type_fields_to_buf                         2.878        2.440       -0.438
+      C1  new in Integer.valueOf (not a cached value)                           0.578        3.830       +3.252
+      INT InterpreterRuntime::read_flat_field                                   1.734        2.327       +0.593
+      C2  Deoptimization::realloc_objects                                       0.567        1.952       +1.385
+      ANY Runtime1::buffer_value_args                                           0.000        2.228       +2.228
+      VM  other runtime path                                                    0.013        0.018       +0.005
+      C1  site not resolved                                                    -2.991       -4.736       -1.746
+  java.lang.Long                                                               13.581       18.761       +5.180
+      C1  other C1 site (flattened field getfield, see section 4)               4.738        5.485       +0.747
+      C2  OptoRuntime::new_instance_C                                           2.616        4.365       +1.750
+      INT InterpreterRuntime::read_flat_field                                   2.628        3.535       +0.907
+      C2  Deoptimization::realloc_objects                                       1.214        4.366       +3.152
+      INT InterpreterRuntime::_new                                              2.105        3.125       +1.020
+      ANY SharedRuntime::store_value_type_fields_to_buf                         0.879        3.117       +2.238
+      ANY Runtime1::buffer_value_args                                           1.802        0.000       -1.802
+      C1  new in Long.valueOf (not a cached value)                              0.538        0.988       +0.450
+      C1  site not resolved                                                    -2.940       -6.221       -3.281
+  java.lang.Short                                                              16.673       12.958       -3.715
+      INT InterpreterRuntime::read_flat_field                                   3.195        3.711       +0.515
+      ANY SharedRuntime::store_value_type_fields_to_buf                         3.815        2.757       -1.058
+      INT InterpreterRuntime::_new                                              3.002        3.331       +0.329
+      C1  site not resolved                                                     2.530        2.705       +0.175
+      C2  OptoRuntime::new_instance_C                                           2.574        0.038       -2.536
+      ANY Runtime1::buffer_value_args                                           1.556        0.416       -1.140
+  java.lang.Boolean                                                            18.553       17.270       -1.282
+      INT InterpreterRuntime::read_flat_field                                   3.400        4.881       +1.481
+      INT InterpreterRuntime::_new                                              2.051        5.342       +3.291
+      ANY SharedRuntime::store_value_type_fields_to_buf                         2.791        4.232       +1.440
+      C1  other C1 site (flattened field getfield, see section 4)               3.701        1.439       -2.263
+      C2  Deoptimization::realloc_objects                                       2.169        1.967       -0.202
+      C1  new in Boolean.valueOf (not a cached value)                           0.000        2.674       +2.674
+      ANY Runtime1::buffer_value_args                                           2.545        0.000       -2.545
+      C2  OptoRuntime::new_instance_C                                           1.572        0.428       -1.144
+      C1  site not resolved                                                     0.323       -3.691       -4.014
+  java.lang.Double                                                              7.191       15.757       +8.565
+      ANY SharedRuntime::store_value_type_fields_to_buf                         1.314        5.452       +4.137
+      INT InterpreterRuntime::_new                                              2.237        3.722       +1.485
+      C1  site not resolved                                                     2.041        1.723       -0.318
+      C2  OptoRuntime::new_instance_C                                           1.210        2.212       +1.002
+      ANY Runtime1::buffer_value_args                                           0.000        1.703       +1.703
+      INT InterpreterRuntime::read_flat_field                                   0.359        0.944       +0.586
+      C2  Deoptimization::realloc_objects                                       0.030        0.000       -0.030
+
+3. Boxed classes: C2 sites (C2), C1 sites (C1, if recorded) and store_value_type_fields_to_buf callers (BUF) per compilation unit, per request
+  kind class                    id/req       vc/req          B-A  tier id   tier vc    site
+  C2   Boolean                  0.0064       2.5742      +2.5678  ?         ?          [c2] org.acme.FruitResource::list
+  C2   Boolean                  0.4773       2.5157      +2.0384  C1        C1         [c2] io.opentelemetry.Attr::put
+  BUF  Boolean                  0.0000       2.2885      +2.2885  -         C2         [c2] java.util.HashMap::putVal
+  C2   Boolean                  0.7539       2.2473      +1.4933  -,?,C2    ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Boolean                  0.3330       2.1118      +1.7789  -,C2      C2         [c2] org.hibernate.Loader::load
+  C2   Boolean                  1.9902       0.5589      -1.4313  C1,C2     C1         Interpreter
+  C1   Boolean                  0.0000       1.4234      +1.4234  -         C2         [c2] java.util.HashMap::putVal
+  BUF  Boolean                  0.2230       1.3952      +1.1722  ?         C2         [c2] org.acme.FruitResource::list
+  C1   Boolean                  1.2579       0.5445      -0.7134  -,?,C2    C2         [c2] org.acme.FruitMapper::toDto
+  C1   Boolean                  0.1284       1.2504      +1.1219  C1        C2         Interpreter
+  BUF  Boolean                  1.1236       0.0000      -1.1236  C1,C2     -          Interpreter
+  BUF  Boolean                  1.0145       0.7509      -0.2636  C1        C2         [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Boolean                  0.8746       0.4301      -0.4445  -,C1      C2         [c2] org.acme.FruitMapper::toDto
+  C1   Boolean                  0.8446       0.1259      -0.7187  ?         ?          (unresolved)
+  C2   Boolean                  0.7896       0.7394      -0.0502  -         C2         [c2] io.micrometer.Timer$$Lambda::apply
+  C1   Boolean                  0.0000       0.7684      +0.7684  -         C1         [c2] io.micrometer.Timer$$Lambda::apply
+  C2   Boolean                  0.5976       0.0000      -0.5976  ?         -          [c2] java.util.HashMap::putVal
+  C1   Boolean                  0.5388       0.0000      -0.5388  C1,C2     -          [c2] org.hibernate.Loader::load
+  C1   Boolean                  0.5274       0.0000      -0.5274  C2        -          [c2] org.acme.FruitResource::list
+  C1   Boolean                  0.4043       0.0000      -0.4043  ?         -          [c2] io.opentelemetry.Attr::put
+  C2   Boolean                  0.1224       0.0000      -0.1224  C2        -          [c2] org.hibernate.Loader::load
+  BUF  Boolean                  0.1048       0.0000      -0.1048  C1        -          [c2] io.opentelemetry.Attr::put
+  BUF  Integer                  1.8577       2.8702      +1.0125  -,C1,C2   -,C2       [c2] org.hibernate.Loader::load
+  C1   Integer                  1.3621       2.4771      +1.1150  ?,C2      C2         [c2] java.util.HashMap::putVal
+  C2   Integer                  2.4486       0.0000      -2.4486  -,C1      -          [c2] org.hibernate.Loader::load
+  C2   Integer                  1.5957       2.2517      +0.6560  ?,C2      C2         [c2] java.util.HashMap::putVal
+  C2   Integer                  0.0000       2.0649      +2.0649  -         ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Integer                  0.8320       2.0333      +1.2013  ?,C2      C1         [c2] org.acme.FruitResource::list
+  C1   Integer                  0.8958       1.6842      +0.7884  -,C1,C2   ?,C2       [c2] org.acme.FruitMapper::toDto
+  C2   Integer                  0.7691       1.5559      +0.7867  C2        C1         Interpreter
+  C1   Integer                  1.5265       0.0000      -1.5265  -,C1      -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Integer                  0.0000       1.4834      +1.4834  -         C2         [c2] java.util.HashMap::putVal
+  C2   Integer                  1.4699       1.0849      -0.3849  -,C1      C1         [c2] io.opentelemetry.Attr::put
+  BUF  Integer                  1.3594       0.0000      -1.3594  -,C1      -          [c2] io.opentelemetry.Attr::put
+  C1   Integer                  0.0000       1.3525      +1.3525  -         C1         [c2] io.opentelemetry.Attr::put
+  C1   Integer                  1.3151       0.6438      -0.6713  ?,C2      ?          [c2] org.acme.FruitResource::list
+  BUF  Integer                  0.9403       0.0000      -0.9403  C1        -          [c2] io.micrometer.Timer$$Lambda::apply
+  C2   Integer                  0.7935       0.0310      -0.7625  -         C1         [c2] org.acme.FruitResource::list
+  C1   Integer                  0.3828       0.0000      -0.3828  C1        -          [c2] org.hibernate.Loader::load
+  BUF  Integer                  0.3458       0.0000      -0.3458  C1        -          Interpreter
+  C2   Integer                  0.2999       0.0000      -0.2999  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Integer                  0.0000       0.1264      +0.1264  -         C2         [c2] org.acme.FruitMapper::toDto
+  BUF  Long                     0.9484       3.1450      +2.1966  ?         C1         [c2] io.opentelemetry.Attr::put
+  C2   Long                     0.6991       3.1329      +2.4338  C2        ?,C2       [c2] java.util.HashMap::putVal
+  C1   Long                     1.0112       2.9075      +1.8963  -,C2      ?,C1       [c2] org.acme.FruitResource::list
+  C2   Long                     1.4886       2.5525      +1.0639  -,C1,C2   C2         [c2] org.hibernate.Loader::load
+  C1   Long                     0.6516       2.5039      +1.8523  C1        C1         Interpreter
+  BUF  Long                     2.3433       0.0000      -2.3433  C1,C2     -          Interpreter
+  BUF  Long                     0.0303       1.9530      +1.9227  ?         C2         [c2] org.acme.FruitResource::list
+  C1   Long                     1.8693       0.3845      -1.4849  ?,C1      C1         [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Long                     1.6300       1.0475      -0.5825  C2        C2         [c2] java.util.HashMap::putVal
+  C2   Long                     0.8246       1.5021      +0.6775  C1        C2         [c2] io.micrometer.Timer$$Lambda::apply
+  C2   Long                     1.2613       0.0000      -1.2613  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.0000       1.1873      +1.1873  -         C2         Interpreter
+  C2   Long                     0.9571       0.0000      -0.9571  ?         -          (unresolved)
+  BUF  Long                     0.0551       0.9331      +0.8780  C2        -          [c2] org.hibernate.Loader::load
+  C1   Long                     0.7582       0.0000      -0.7582  C1        -          [c2] org.hibernate.Loader::load
+  C1   Long                     0.4803       0.6770      +0.1967  -,C2      C2         [c2] java.util.HashMap::putVal
+  C1   Long                     0.5058       0.0000      -0.5058  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.5041       0.0000      -0.5041  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Long                     0.4721       0.0000      -0.4721  C1        -          [c2] io.micrometer.Timer$$Lambda::apply
+
+4. Boxed classes: same, per allocating frame (innermost inlined frame at the pc: method@bci:line)
+  kind class                    id/req       vc/req          B-A  tier id   tier vc    site
+  BUF  Boolean                  0.0000       3.5070      +3.5070  -         C2         org.acme.FruitMapper.toDto@14:22
+  C1   Boolean                  0.0000       2.6737      +2.6737  -         C2         java.lang.Integer.valueOf@21:1082
+  C2   Boolean                  0.0064       2.5742      +2.5678  ?         ?          [c2] org.acme.FruitResource::list
+  C2   Boolean                  1.9902       2.5157      +0.5255  C1,C2     C1         org.acme.Fruit.getId@1:30
+  BUF  Boolean                  0.3451       2.2885      +1.9434  C1        C2         java.lang.Integer.valueOf@21:1082
+  C2   Boolean                  0.5789       2.2473      +1.6684  -,?       ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Boolean                  1.1236       0.0000      -1.1236  C1,C2     -          org.acme.Fruit.getId@1:30
+  C1   Boolean                  1.0030       0.0000      -1.0030  -,?       -          [c2] org.acme.FruitMapper::toDto
+  C1   Boolean                  0.8446       0.1259      -0.7187  ?         ?          (unresolved)
+  C2   Boolean                  0.7896       0.0000      -0.7896  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  C1   Boolean                  0.2549       0.7684      +0.5134  C2        C1         org.acme.FruitMapper.toDto@14:22
+  BUF  Boolean                  0.4516       0.7509      +0.2993  C1        C2         java.util.HashMap.putVal@29:635
+  C2   Boolean                  0.0000       0.7394      +0.7394  -         C2         java.lang.Integer.valueOf@21:1082
+  BUF  Boolean                  0.6695       0.4301      -0.2394  C1        C2         io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Boolean                  0.5997       0.5589      -0.0408  C1,C2     C1         java.util.HashMap.putVal@29:635
+  C2   Boolean                  0.5976       0.0000      -0.5976  ?         -          [c2] java.util.HashMap::putVal
+  C1   Boolean                  0.5274       0.5445      +0.0170  C2        C2         io.micrometer.Timer$$Lambda.apply@5:-1
+  BUF  Boolean                  0.4230       0.0000      -0.4230  -         -          [c2] org.acme.FruitMapper::toDto
+  C1   Boolean                  0.4092       0.0000      -0.4092  C1,C2     -          java.util.HashMap.putVal@29:635
+  C1   Boolean                  0.4043       0.0000      -0.4043  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Boolean                  0.3282       0.0000      -0.3282  -         -          [c2] org.hibernate.Loader::load
+  C1   Boolean                  0.2581       0.0000      -0.2581  C1        -          org.acme.Fruit.getId@1:30
+  BUF  Boolean                  0.2230       0.0000      -0.2230  ?         -          [c2] org.acme.FruitResource::list
+  C2   Boolean                  0.1750       0.0000      -0.1750  C2        -          org.acme.FruitMapper.toDto@14:22
+  BUF  Boolean                  0.1096       0.0000      -0.1096  C1,C2     -          io.opentelemetry.Attr.put@12:44
+  C1   Integer                  0.5780       3.8296      +3.2516  C1        C1,C2      java.lang.Integer.valueOf@21:1082
+  BUF  Integer                  0.0000       3.5167      +3.5167  -         C1,C2      java.lang.Integer.valueOf@21:1082
+  C2   Integer                  2.2605       3.3366      +1.0761  C1,C2     C1,C2      org.acme.Fruit.getId@1:30
+  BUF  Integer                  0.0000       2.0806      +2.0806  -         C2         org.acme.FruitMapper.toDto@14:22
+  C2   Integer                  0.0000       2.0649      +2.0649  -         ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Integer                  1.9297       0.0000      -1.9297  C1,C2     -          java.util.HashMap.putVal@29:635
+  BUF  Integer                  1.7430       0.0000      -1.7430  C1,C2     -          io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Integer                  1.7101       0.0000      -1.7101  -         -          [c2] org.hibernate.Loader::load
+  C2   Integer                  0.8492       1.5559      +0.7067  C1        C1         java.util.HashMap.putVal@29:635
+  C1   Integer                  1.4150       0.0000      -1.4150  C1,C2     -          org.acme.Fruit.getId@1:30
+  C1   Integer                  1.3159       0.0000      -1.3159  C1,C2     -          java.util.HashMap.putVal@29:635
+  C1   Integer                  0.0000       1.2017      +1.2017  -         C2         io.micrometer.Timer$$Lambda.apply@5:-1
+  C1   Integer                  0.9485       0.0000      -0.9485  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Integer                  0.9260       0.0000      -0.9260  C1        -          io.opentelemetry.Attr.put@12:44
+  C2   Integer                  0.8429       0.0000      -0.8429  ?         -          [c2] java.util.HashMap::putVal
+  C2   Integer                  0.7935       0.0000      -0.7935  -         -          [c2] org.acme.FruitResource::list
+  BUF  Integer                  0.6072       0.7896      +0.1824  -         -          [c2] org.hibernate.Loader::load
+  C1   Integer                  0.5005       0.6438      +0.1433  ?         ?          [c2] org.acme.FruitResource::list
+  C2   Integer                  0.6207       0.0000      -0.6207  -         -          [c2] io.opentelemetry.Attr::put
+  C1   Integer                  0.3167       0.4825      +0.1658  -         ?          [c2] org.acme.FruitMapper::toDto
+  C1   Integer                  0.3299       0.0000      -0.3299  ?         -          [c2] java.util.HashMap::putVal
+  C2   Integer                  0.2999       0.0000      -0.2999  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Integer                  0.0000       0.1264      +0.1264  -         C2         org.acme.Fruit.getId@1:30
+  BUF  Integer                  0.1001       0.0000      -0.1001  -         -          [c2] io.opentelemetry.Attr::put
+  C1   Integer                  0.0777       0.0000      -0.0777  C2        -          org.acme.FruitMapper.toDto@14:22
+  C2   Integer                  0.0000       0.0310      +0.0310  -         C1         java.lang.Integer.valueOf@21:1082
+  BUF  Integer                  0.0293       0.0000      -0.0293  ?         -          [c2] org.acme.FruitResource::list
+  BUF  Long                     0.0000       2.9205      +2.9205  -         C1,C2      java.lang.Integer.valueOf@21:1082
+  C2   Long                     0.0000       2.5525      +2.5525  -         C2         org.acme.FruitMapper.toDto@14:22
+  C2   Long                     0.0000       2.5440      +2.5440  -         ?          [c2] java.util.HashMap::putVal
+  C1   Long                     1.7226       2.5039      +0.7813  C1,C2     C1         java.util.HashMap.putVal@29:635
+  BUF  Long                     0.0000       1.9530      +1.9530  -         C2         org.acme.FruitMapper.toDto@14:22
+  BUF  Long                     1.9384       1.2720      -0.6664  C1,C2     C1         org.acme.Fruit.getId@1:30
+  C1   Long                     0.1305       1.9198      +1.7893  -         ?          [c2] org.acme.FruitResource::list
+  C1   Long                     1.6113       0.0000      -1.6113  C1,C2     -          io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Long                     0.8246       1.5021      +0.6775  C1        C2         java.lang.Integer.valueOf@21:1082
+  C2   Long                     1.2613       0.0000      -1.2613  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.0000       1.1873      +1.1873  -         C2         java.util.HashMap.putVal@29:635
+  BUF  Long                     1.0487       0.0000      -1.0487  C2        -          io.opentelemetry.Attr.put@12:44
+  BUF  Long                     1.0412       0.0000      -1.0412  C1        -          java.util.HashMap.putVal@29:635
+  C1   Long                     0.5382       0.9877      +0.4495  C1        C1         java.lang.Integer.valueOf@21:1082
+  C2   Long                     0.9571       0.0000      -0.9571  ?         -          (unresolved)
+  BUF  Long                     0.9484       0.0000      -0.9484  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Long                     0.0000       0.9331      +0.9331  -         -          [c2] org.hibernate.Loader::load
+  C2   Long                     0.8881       0.0000      -0.8881  C2        -          io.opentelemetry.Attr.put@12:44
+  C2   Long                     0.7796       0.5889      -0.1907  C1        C2         org.acme.Fruit.getId@1:30
+  C1   Long                     0.0000       0.6770      +0.6770  -         C2         org.acme.Fruit.getId@1:30
+  C1   Long                     0.6005       0.0000      -0.6005  ?         -          [c2] io.micrometer.Timer$$Lambda::apply
+  C2   Long                     0.5201       0.0000      -0.5201  -         -          [c2] org.hibernate.Loader::load
+  C1   Long                     0.5058       0.0000      -0.5058  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.5041       0.0000      -0.5041  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Long                     0.4721       0.0000      -0.4721  C1        -          io.micrometer.Timer$$Lambda.apply@5:-1
+  C1   Long                     0.0000       0.3845      +0.3845  -         C1         org.acme.FruitMapper.toDto@14:22
+  C1   Long                     0.1675       0.0000      -0.1675  -         -          [c2] java.util.HashMap::putVal
+  BUF  Long                     0.0303       0.0000      -0.0303  ?         -          [c2] org.acme.FruitResource::list
+
+5. Boxed classes: same, per full inlining chain at the pc (compilation unit > ... > allocating frame)
+  kind class                    id/req       vc/req          B-A  tier id   tier vc    site
+  C2   Boolean                  0.0064       2.5742      +2.5678  ?         ?          [c2] org.acme.FruitResource::list
+  C2   Boolean                  1.0502       2.5157      +1.4655  C1        C1         io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  BUF  Boolean                  0.0000       2.2885      +2.2885  -         C2         io.micrometer.Timer$$Lambda.apply@5:-1 > java.lang.Integer.valueOf@21:1082
+  C2   Boolean                  0.5789       2.2473      +1.6684  -,?       ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Boolean                  0.0000       2.1118      +2.1118  -         C2         java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.FruitMapper.toDto@14:22
+  C1   Boolean                  0.0000       1.4234      +1.4234  -         C2         io.micrometer.Timer$$Lambda.apply@5:-1 > java.lang.Integer.valueOf@21:1082
+  BUF  Boolean                  0.0000       1.3952      +1.3952  -         C2         io.opentelemetry.Attr.put@12:44 > java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22
+  C1   Boolean                  0.0000       1.2504      +1.2504  -         C2         io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30 > java.lang.Integer.valueOf@21:1082
+  C1   Boolean                  1.0030       0.0000      -1.0030  -,?       -          [c2] org.acme.FruitMapper::toDto
+  C2   Boolean                  0.9400       0.0000      -0.9400  C2        -          java.util.HashMap.putVal@29:635 > java.lang.Integer.valueOf@21:1082 > org.acme.FruitMapper.toDto@14:22 > org.acme.Fruit.getId@1:30
+  C1   Boolean                  0.8446       0.1259      -0.7187  ?         ?          (unresolved)
+  C2   Boolean                  0.7896       0.0000      -0.7896  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Boolean                  0.7736       0.0000      -0.7736  C1        -          io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  C1   Boolean                  0.0000       0.7684      +0.7684  -         C1         java.util.HashMap.putVal@29:635 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.FruitMapper.toDto@14:22
+  BUF  Boolean                  0.0000       0.7509      +0.7509  -         C2         io.opentelemetry.Attr.put@12:44 > java.util.HashMap.putVal@29:635
+  C2   Boolean                  0.0000       0.7394      +0.7394  -         C2         org.acme.FruitMapper.toDto@14:22 > io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082
+  BUF  Boolean                  0.6695       0.0000      -0.6695  C1        -          org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Boolean                  0.5976       0.0000      -0.5976  ?         -          [c2] java.util.HashMap::putVal
+  C2   Boolean                  0.4773       0.5589      +0.0816  C1        C1         org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635
+  C1   Boolean                  0.0000       0.5445      +0.5445  -         C2         java.lang.Integer.valueOf@21:1082 > io.opentelemetry.Attr.put@12:44 > io.micrometer.Timer$$Lambda.apply@5:-1
+  C1   Boolean                  0.5274       0.0000      -0.5274  C2        -          io.micrometer.Timer$$Lambda.apply@5:-1
+  BUF  Boolean                  0.4516       0.0000      -0.4516  C1        -          java.util.HashMap.putVal@29:635
+  BUF  Boolean                  0.0000       0.4301      +0.4301  -         C2         java.lang.Integer.valueOf@21:1082 > io.opentelemetry.Attr.put@12:44 > io.micrometer.Timer$$Lambda.apply@5:-1
+  BUF  Boolean                  0.4230       0.0000      -0.4230  -         -          [c2] org.acme.FruitMapper::toDto
+  C1   Boolean                  0.4043       0.0000      -0.4043  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Boolean                  0.3501       0.0000      -0.3501  C2        -          java.lang.Integer.valueOf@21:1082 > java.util.HashMap.putVal@29:635 > org.acme.Fruit.getId@1:30
+  BUF  Boolean                  0.3451       0.0000      -0.3451  C1        -          java.lang.Integer.valueOf@21:1082
+  BUF  Boolean                  0.3282       0.0000      -0.3282  -         -          [c2] org.hibernate.Loader::load
+  C1   Boolean                  0.2807       0.0000      -0.2807  C2        -          java.util.HashMap.putVal@29:635
+  C1   Boolean                  0.2581       0.0000      -0.2581  C1        -          java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22 > org.acme.Fruit.getId@1:30
+  C1   Integer                  0.0000       3.8296      +3.8296  -         C1,C2      io.micrometer.Timer$$Lambda.apply@5:-1 > java.lang.Integer.valueOf@21:1082
+  C2   Integer                  0.0000       2.2517      +2.2517  -         C2         org.acme.FruitMapper.toDto@14:22 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  BUF  Integer                  0.0000       2.0806      +2.0806  -         C2         java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.FruitMapper.toDto@14:22
+  C2   Integer                  0.0000       2.0649      +2.0649  -         ?          [c2] org.acme.FruitMapper::toDto
+  BUF  Integer                  0.0000       2.0333      +2.0333  -         C1         java.lang.Integer.valueOf@21:1082
+  C2   Integer                  1.7101       0.0000      -1.7101  -         -          [c2] org.hibernate.Loader::load
+  C2   Integer                  0.8492       1.5559      +0.7067  C1        C1         org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635
+  BUF  Integer                  0.0000       1.4834      +1.4834  -         C2         io.micrometer.Timer$$Lambda.apply@5:-1 > java.lang.Integer.valueOf@21:1082
+  C1   Integer                  0.0000       1.2017      +1.2017  -         C2         java.lang.Integer.valueOf@21:1082 > io.opentelemetry.Attr.put@12:44 > io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Integer                  0.0000       1.0849      +1.0849  -         C1         io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  C1   Integer                  1.0322       0.0000      -1.0322  C2        -          java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30
+  BUF  Integer                  0.9488       0.0000      -0.9488  C1        -          io.opentelemetry.Attr.put@12:44 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > java.util.HashMap.putVal@29:635
+  C1   Integer                  0.9485       0.0000      -0.9485  -         -          [c2] io.micrometer.Timer$$Lambda::apply
+  BUF  Integer                  0.9403       0.0000      -0.9403  C1        -          org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1
+  BUF  Integer                  0.9260       0.0000      -0.9260  C1        -          java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30 > io.opentelemetry.Attr.put@12:44
+  C2   Integer                  0.8429       0.0000      -0.8429  ?         -          [c2] java.util.HashMap::putVal
+  C1   Integer                  0.8146       0.0000      -0.8146  C2        -          org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635
+  BUF  Integer                  0.8027       0.0000      -0.8027  C2        -          io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Integer                  0.7935       0.0000      -0.7935  -         -          [c2] org.acme.FruitResource::list
+  BUF  Integer                  0.6072       0.7896      +0.1824  -         -          [c2] org.hibernate.Loader::load
+  C2   Integer                  0.7691       0.0000      -0.7691  C2        -          java.lang.Integer.valueOf@21:1082 > java.util.HashMap.putVal@29:635 > org.acme.Fruit.getId@1:30
+  C2   Integer                  0.7528       0.0000      -0.7528  C2        -          java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30
+  C2   Integer                  0.7386       0.0000      -0.7386  C1        -          java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22 > org.acme.Fruit.getId@1:30
+  C1   Integer                  0.5005       0.6438      +0.1433  ?         ?          [c2] org.acme.FruitResource::list
+  C2   Integer                  0.6207       0.0000      -0.6207  -         -          [c2] io.opentelemetry.Attr::put
+  C1   Integer                  0.5780       0.0000      -0.5780  C1        -          java.lang.Integer.valueOf@21:1082
+  C1   Integer                  0.5013       0.0000      -0.5013  C1        -          java.util.HashMap.putVal@29:635
+  C1   Integer                  0.3167       0.4825      +0.1658  -         ?          [c2] org.acme.FruitMapper::toDto
+  C1   Integer                  0.3828       0.0000      -0.3828  C1        -          java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22 > org.acme.Fruit.getId@1:30
+  BUF  Integer                  0.3458       0.0000      -0.3458  C1        -          org.acme.Fruit.getId@1:30 > io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082 > java.util.HashMap.putVal@29:635
+  BUF  Long                     0.0000       2.9205      +2.9205  -         C1,C2      io.micrometer.Timer$$Lambda.apply@5:-1 > java.lang.Integer.valueOf@21:1082
+  C2   Long                     0.0000       2.5525      +2.5525  -         C2         java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.FruitMapper.toDto@14:22
+  C2   Long                     0.0000       2.5440      +2.5440  -         ?          [c2] java.util.HashMap::putVal
+  C1   Long                     0.0000       2.5039      +2.5039  -         C1         org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635
+  BUF  Long                     0.0000       1.9530      +1.9530  -         C2         io.opentelemetry.Attr.put@12:44 > java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22
+  C1   Long                     0.1305       1.9198      +1.7893  -         ?          [c2] org.acme.FruitResource::list
+  C2   Long                     0.0000       1.5021      +1.5021  -         C2         org.acme.FruitMapper.toDto@14:22 > io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082
+  BUF  Long                     0.8624       1.2720      +0.4095  C1        C1         io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  C2   Long                     1.2613       0.0000      -1.2613  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.0000       1.1873      +1.1873  -         C2         io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082 > io.micrometer.Timer$$Lambda.apply@5:-1 > java.util.HashMap.putVal@29:635
+  BUF  Long                     1.0412       0.0000      -1.0412  C1        -          org.acme.Fruit.getId@1:30 > io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082 > java.util.HashMap.putVal@29:635
+  BUF  Long                     0.9936       0.0000      -0.9936  C2        -          org.acme.FruitMapper.toDto@14:22 > io.opentelemetry.Attr.put@12:44
+  C1   Long                     0.5382       0.9877      +0.4495  C1        C1         java.lang.Integer.valueOf@21:1082
+  C2   Long                     0.9571       0.0000      -0.9571  ?         -          (unresolved)
+  BUF  Long                     0.9484       0.0000      -0.9484  ?         -          [c2] io.opentelemetry.Attr::put
+  BUF  Long                     0.0000       0.9331      +0.9331  -         -          [c2] org.hibernate.Loader::load
+  C1   Long                     0.8807       0.0000      -0.8807  C2        -          io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Long                     0.8246       0.0000      -0.8246  C1        -          java.lang.Integer.valueOf@21:1082
+  C2   Long                     0.7796       0.0000      -0.7796  C1        -          java.util.HashMap.putVal@29:635 > org.acme.FruitMapper.toDto@14:22 > org.acme.Fruit.getId@1:30
+  C1   Long                     0.7582       0.0000      -0.7582  C1        -          io.opentelemetry.Attr.put@12:44 > org.acme.Fruit.getId@1:30 > io.micrometer.Timer$$Lambda.apply@5:-1 > java.util.HashMap.putVal@29:635
+  C1   Long                     0.7307       0.0000      -0.7307  C1        -          org.acme.Fruit.getId@1:30 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1
+  C2   Long                     0.6991       0.0000      -0.6991  C2        -          org.acme.FruitMapper.toDto@14:22 > io.opentelemetry.Attr.put@12:44
+  C1   Long                     0.0000       0.6770      +0.6770  -         C2         org.acme.FruitMapper.toDto@14:22 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  C1   Long                     0.6516       0.0000      -0.6516  C1        -          org.acme.Fruit.getId@1:30 > io.opentelemetry.Attr.put@12:44 > java.lang.Integer.valueOf@21:1082 > java.util.HashMap.putVal@29:635
+  BUF  Long                     0.6364       0.0000      -0.6364  C2        -          java.lang.Integer.valueOf@21:1082 > org.acme.Fruit.getId@1:30
+  C1   Long                     0.6005       0.0000      -0.6005  ?         -          [c2] io.micrometer.Timer$$Lambda::apply
+  C2   Long                     0.0000       0.5889      +0.5889  -         C2         org.acme.FruitMapper.toDto@14:22 > java.util.HashMap.putVal@29:635 > io.micrometer.Timer$$Lambda.apply@5:-1 > org.acme.Fruit.getId@1:30
+  C2   Long                     0.5201       0.0000      -0.5201  -         -          [c2] org.hibernate.Loader::load
+  C1   Long                     0.5058       0.0000      -0.5058  ?         -          [c2] org.acme.FruitMapper::toDto
+  C2   Long                     0.5041       0.0000      -0.5041  ?         -          [c2] io.opentelemetry.Attr::put
+
+6. Classes with the largest per-request delta (all entry points)
+                                                                                         id/req       vc/req          B-A
+  org.hibernate.engine.spi.EntityKey                                                      5.700       14.548       +8.848
+  java.lang.Double                                                                        7.191       15.757       +8.565
+  java.lang.Integer                                                                      12.293       20.796       +8.503
+  io.opentelemetry.sdk.Attr$$Lambda                                                       8.226       16.352       +8.127
+  java.util.ArrayList                                                                     5.965       13.580       +7.615
+  org.acme.FruitDTO                                                                       4.911       12.511       +7.600
+  java.lang.String                                                                        9.357       16.379       +7.022
+  java.lang.Long                                                                         13.581       18.761       +5.180
+  java.lang.Short                                                                        16.673       12.958       -3.715
+  java.util.HashMap$Node                                                                  8.458       10.704       +2.246
+  java.lang.Boolean                                                                      18.553       17.270       -1.282
+  jdk.internal.vm.Continuation                                                            6.889        7.608       +0.719
+  org.acme.Fruit                                                                          7.146        6.699       -0.446
+  0x1e240                                                                                 0.013        0.001       -0.011
+
+7. Largest per-request deltas per (entry point, class)
+                                                                                              id/req       vc/req          B-A
+  INT  java.util.HashMap$Node                                                                  0.000        5.838       +5.838
+  ANY  org.acme.FruitDTO                                                                       0.000        5.141       +5.141
+  C1   jdk.internal.vm.Continuation                                                            0.000        4.690       +4.690
+  ANY  io.opentelemetry.sdk.Attr$$Lambda                                                       0.000        4.590       +4.590
+  INT  org.hibernate.engine.spi.EntityKey                                                      0.000        4.402       +4.402
+  ANY  java.lang.Double                                                                        1.314        5.452       +4.137
+  C2   org.hibernate.engine.spi.EntityKey                                                      0.171        4.165       +3.994
+  C2   io.opentelemetry.sdk.Attr$$Lambda                                                       1.161        5.129       +3.969
+  ANY  java.util.ArrayList                                                                     0.907        4.774       +3.867
+  C2   java.util.ArrayList                                                                     0.000        3.648       +3.648
+  INT  java.lang.String                                                                        1.001        4.644       +3.643
+  C1   java.lang.Boolean                                                                       4.024        0.421       -3.603
+  C2   java.lang.Integer                                                                       2.150        5.514       +3.364
+  INT  java.lang.Boolean                                                                       2.051        5.342       +3.291
+  C2   java.lang.Long                                                                          1.214        4.366       +3.152
+  INT  org.acme.FruitDTO                                                                       0.000        2.979       +2.979
+  C1   org.hibernate.engine.spi.EntityKey                                                      0.836        3.756       +2.921
+  ANY  java.lang.String                                                                        2.909        5.737       +2.829
+  ANY  java.util.ArrayList                                                                     2.809        0.000       -2.809
+  INT  java.lang.String                                                                        2.597        0.000       -2.597
+  ANY  java.lang.Boolean                                                                       2.545        0.000       -2.545
+  C2   java.lang.Short                                                                         2.574        0.038       -2.536
+  INT  java.lang.Integer                                                                       2.459        4.896       +2.436
+  ANY  java.lang.Long                                                                          0.879        3.117       +2.238
+  ANY  java.lang.Integer                                                                       0.000        2.228       +2.228
+  C1   java.lang.String                                                                        0.709        2.934       +2.224
+  ANY  java.util.HashMap$Node                                                                  2.161        0.000       -2.161
+  INT  org.acme.FruitDTO                                                                       1.414        3.568       +2.155
+  ANY  jdk.internal.vm.Continuation                                                            2.152        0.000       -2.152
+  C1   java.lang.Long                                                                          2.336        0.252       -2.084
+
+6b. 'VM other runtime path' allocations by native caller (top frames below allocate_instance), per request
+  class                    id/req       vc/req          B-A  native frames
+  Long                     0.0189       0.0010      -0.0179  SharedRuntime::allocate_value_types(JavaThread*, Method*, bool)
+  Integer                  0.0167       0.0009      -0.0158  Runtime1::buffer_value_args(JavaThread*, Method*) < Runtime1::buffer_value_args_no_receiver(JavaThread*) < 0x7f00abcd
+
+8. Largest per-request deltas per C2 site (class, compilation unit), all classes
+                                                                                                                       id/req       vc/req          B-A
+  java.lang.Boolean  in  [c2] org.acme.FruitResource::list                                                              0.006        2.574       +2.568
+  java.lang.Integer  in  [c2] org.hibernate.Loader::load                                                                2.449        0.000       -2.449
+  java.lang.Long  in  [c2] java.util.HashMap::putVal                                                                    0.699        3.133       +2.434
+  java.lang.Integer  in  [c2] org.acme.FruitMapper::toDto                                                               0.000        2.065       +2.065
+  java.lang.Boolean  in  [c2] io.opentelemetry.Attr::put                                                                0.477        2.516       +2.038
+  java.lang.Boolean  in  [c2] org.acme.FruitMapper::toDto                                                               0.754        2.247       +1.493
+  java.lang.Boolean  in  Interpreter                                                                                    1.990        0.559       -1.431
+  java.lang.Long  in  [c2] org.acme.FruitMapper::toDto                                                                  1.261        0.000       -1.261
+  java.lang.Long  in  Interpreter                                                                                       0.000        1.187       +1.187
+  java.lang.Long  in  [c2] org.hibernate.Loader::load                                                                   1.489        2.552       +1.064
+  org.acme.Fruit  in  [c2] org.acme.FruitResource::list                                                                 0.958        0.000       -0.958
+  java.lang.Long  in  (unresolved)                                                                                      0.957        0.000       -0.957
+  org.acme.Fruit  in  Interpreter                                                                                       0.891        1.814       +0.923
+  java.lang.Integer  in  Interpreter                                                                                    0.769        1.556       +0.787
+  java.lang.Integer  in  [c2] org.acme.FruitResource::list                                                              0.793        0.031       -0.763
+  java.lang.Long  in  [c2] io.micrometer.Timer$$Lambda::apply                                                           0.825        1.502       +0.678
+  java.lang.Integer  in  [c2] java.util.HashMap::putVal                                                                 1.596        2.252       +0.656
+  java.lang.Boolean  in  [c2] java.util.HashMap::putVal                                                                 0.598        0.000       -0.598
+  java.lang.Long  in  [c2] io.opentelemetry.Attr::put                                                                   0.504        0.000       -0.504
+  java.lang.Integer  in  [c2] io.opentelemetry.Attr::put                                                                1.470        1.085       -0.385
+  java.lang.Integer  in  [c2] io.micrometer.Timer$$Lambda::apply                                                        0.300        0.000       -0.300
+  org.acme.Fruit  in  [c2] org.acme.FruitMapper::toDto                                                                  1.419        1.680       +0.261
+  org.acme.Fruit  in  [c2] io.micrometer.Timer$$Lambda::apply                                                           0.869        0.672       -0.197
+  org.acme.Fruit  in  [c2] java.util.HashMap::putVal                                                                    0.941        0.763       -0.178
+  java.lang.Boolean  in  [c2] org.hibernate.Loader::load                                                                0.122        0.000       -0.122
+  java.lang.Boolean  in  [c2] io.micrometer.Timer$$Lambda::apply                                                        0.790        0.739       -0.050

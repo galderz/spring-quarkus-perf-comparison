@@ -1,0 +1,18 @@
+7f0020000100 C2 0x7f0020000000 org.acme.FruitMapper.toDto@14:22 < java.util.HashMap.putVal@29:635 < io.opentelemetry.Attr.put@12:44
+7f0020000300 C1 0x7f0020000000 java.lang.Integer.valueOf@21:1082
+7f0020004100 C2 0x7f0020004000 org.acme.Fruit.getId@1:30 < io.opentelemetry.Attr.put@12:44 < java.util.HashMap.putVal@29:635 < org.acme.FruitMapper.toDto@14:22
+7f0020004300 C2 0x7f0020004000 io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < io.opentelemetry.Attr.put@12:44 < java.lang.Integer.valueOf@21:1082
+7f0020008100 C1 0x7f0020008000 java.lang.Integer.valueOf@21:1082 < io.opentelemetry.Attr.put@12:44
+7f0020008300 C1 0x7f0020008000 java.lang.Integer.valueOf@21:1082 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1
+7f0020008500 C1 0x7f0020008000 org.acme.Fruit.getId@1:30 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1
+7f002000c100 C2 0x7f002000c000 org.acme.FruitMapper.toDto@14:22 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < org.acme.Fruit.getId@1:30 < java.lang.Integer.valueOf@21:1082
+7f002000c300 - 0x7f002000c000 io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < io.opentelemetry.Attr.put@12:44 < org.acme.Fruit.getId@1:30
+7f002000c500 - 0x7f002000c000 org.acme.FruitMapper.toDto@14:22 < java.lang.Integer.valueOf@21:1082
+7f0020010100 C2 0x7f0020010000 org.acme.Fruit.getId@1:30 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < java.util.HashMap.putVal@29:635 < org.acme.FruitMapper.toDto@14:22
+7f0020010500 C2 0x7f0020010000 java.lang.Integer.valueOf@21:1082 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1
+7f0020014100 C2 0x7f0020014000 java.lang.Integer.valueOf@21:1082 < org.acme.Fruit.getId@1:30 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1
+7f0020014300 C1 0x7f0020014000 java.util.HashMap.putVal@29:635 < org.acme.Fruit.getId@1:30
+7f0020014500 C2 0x7f0020014000 java.util.HashMap.putVal@29:635 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < java.lang.Integer.valueOf@21:1082 < io.opentelemetry.Attr.put@12:44
+7f0020018100 C2 0x7f0020018000 java.util.HashMap.putVal@29:635 < io.opentelemetry.Attr.put@12:44
+7f0020018300 C1 0x7f0020018000 org.acme.FruitMapper.toDto@14:22 < io.micrometer.Timer$$Lambda/0x00007f00aabb0011.apply@5:-1 < org.acme.Fruit.getId@1:30 < java.util.HashMap.putVal@29:635
+7f0020018500 C2 0x7f0020018000 java.lang.Integer.valueOf@21:1082 < io.opentelemetry.Attr.put@12:44 < org.acme.FruitMapper.toDto@14:22
