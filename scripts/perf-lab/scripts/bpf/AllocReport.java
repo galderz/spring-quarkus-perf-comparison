@@ -60,7 +60,7 @@ void main(String[] argv) throws IOException {
         if (stackKlass != null) {
             var m = stackEnd.matcher(line);
             if (m.matches()) {
-                rawVm.merge(new Pair(String.valueOf(stackKlass), String.join(" < ", stackFrames)), Long.parseLong(m.group(1)), Long::sum);
+                rawVm.merge(new Pair(String.valueOf(stackKlass), String.join(" < ", stackFrames)), Long.parseUnsignedLong(m.group(1)), Long::sum);
                 stackKlass = null;
                 continue;
             }
@@ -71,17 +71,17 @@ void main(String[] argv) throws IOException {
             continue;
         }
         var m = vmStack.matcher(line);
-        if (m.matches()) { stackKlass = Long.parseLong(m.group(1)); stackFrames = new ArrayList<>(); continue; }
+        if (m.matches()) { stackKlass = Long.parseUnsignedLong(m.group(1)); stackFrames = new ArrayList<>(); continue; }
         m = ctx.matcher(line);
-        if (m.matches()) { labels.put(Long.parseLong(m.group(1)), m.group(2)); continue; }
+        if (m.matches()) { labels.put(Long.parseUnsignedLong(m.group(1)), m.group(2)); continue; }
         m = klassLine.matcher(line);
-        if (m.matches()) { klass.put(Long.parseLong(m.group(1)), m.group(2)); continue; }
+        if (m.matches()) { klass.put(Long.parseUnsignedLong(m.group(1)), m.group(2)); continue; }
         m = allocLine.matcher(line);
-        if (m.matches()) { rawAlloc.add(new long[] {Long.parseLong(m.group(1)), Long.parseLong(m.group(2)), Long.parseLong(m.group(3))}); continue; }
+        if (m.matches()) { rawAlloc.add(new long[] {Long.parseUnsignedLong(m.group(1)), Long.parseUnsignedLong(m.group(2)), Long.parseUnsignedLong(m.group(3))}); continue; }
         m = siteLine.matcher(line);
-        if (m.matches()) { rawSites.add(new Object[] {m.group(1), Long.parseLong(m.group(2)), Long.parseLong(m.group(3)), Long.parseLong(m.group(4))}); continue; }
+        if (m.matches()) { rawSites.add(new Object[] {m.group(1), Long.parseUnsignedLong(m.group(2)), Long.parseUnsignedLong(m.group(3)), Long.parseUnsignedLong(m.group(4))}); continue; }
         m = settle.matcher(line);
-        if (m.matches()) { skipped = Long.parseLong(m.group(1)); }
+        if (m.matches()) { skipped = Long.parseUnsignedLong(m.group(1)); }
     }
 
     Map<Pair, Long> alloc = new LinkedHashMap<>();
@@ -94,7 +94,7 @@ void main(String[] argv) throws IOException {
         target.merge(new Site(kname((long) s[1]), (long) s[2]), (long) s[3], Long::sum);
     }
     Map<Pair, Long> vm = new LinkedHashMap<>();
-    rawVm.forEach((k, n) -> vm.merge(new Pair(kname(Long.parseLong(k.a())), k.b()), n, Long::sum));
+    rawVm.forEach((k, n) -> vm.merge(new Pair(kname(Long.parseUnsignedLong(k.a())), k.b()), n, Long::sum));
 
     if (args.size() > 1) {
         Path map = Path.of(args.get(1));
@@ -102,7 +102,7 @@ void main(String[] argv) throws IOException {
             List<Entry> entries = new ArrayList<>();
             for (String l : Files.readAllLines(map)) {
                 String[] p = l.split(" ", 3);
-                entries.add(new Entry(Long.parseUnsignedLong(p[0], 16), Long.parseUnsignedLong(p[1], 16), p[2]));
+                entries.add(new Entry(hex(p[0]), hex(p[1]), p[2]));
             }
             entries.sort(Comparator.comparingLong(Entry::start).thenComparingLong(Entry::size).thenComparing(Entry::name));
             starts = entries.stream().mapToLong(Entry::start).toArray();
@@ -167,7 +167,7 @@ void main(String[] argv) throws IOException {
         for (String l : Files.readAllLines(Path.of(args.get(2)))) {
             String[] p = l.split(" ", 4);
             if (p.length == 4) {
-                scopes.put(Long.parseUnsignedLong(p[0], 16), new Scope(p[1], p[2], p[3]));
+                scopes.put(hex(p[0]), new Scope(p[1], p[2], p[3]));
             }
         }
     }
@@ -265,4 +265,9 @@ static String f(double v, int digits, int width) {
         s = "-" + s;
     }
     return s.length() >= width ? s : " ".repeat(width - s.length()) + s;
+}
+
+// a hex address with or without 0x (JDK 29's Compiler.perfmap and PcScopes write 0x00007f...; older JDKs did not)
+static long hex(String s) {
+    return Long.parseUnsignedLong(s.startsWith("0x") || s.startsWith("0X") ? s.substring(2) : s, 16);
 }

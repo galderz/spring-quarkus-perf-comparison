@@ -215,7 +215,7 @@ Run run(String spec) throws IOException {
         if (stackKlass != null) {   // inside a multi-line @vm_stack[<Klass*>, <ustack>]: n entry
             var m = stackEnd.matcher(line);
             if (m.matches()) {
-                vmRaw.merge(new Pair(String.valueOf(stackKlass), String.join(" < ", stackFrames)), Long.parseLong(m.group(1)), Long::sum);
+                vmRaw.merge(new Pair(String.valueOf(stackKlass), String.join(" < ", stackFrames)), Long.parseUnsignedLong(m.group(1)), Long::sum);
                 stackKlass = null;
             } else {
                 var f = frameLine.matcher(line);
@@ -224,26 +224,26 @@ Run run(String spec) throws IOException {
             continue;
         }
         var m = vmStack.matcher(line);
-        if (m.matches()) { stackKlass = Long.parseLong(m.group(1)); stackFrames = new ArrayList<>(); continue; }
+        if (m.matches()) { stackKlass = Long.parseUnsignedLong(m.group(1)); stackFrames = new ArrayList<>(); continue; }
         m = ctxLine.matcher(line);
-        if (m.matches()) { ctx.put(Long.parseLong(m.group(1)), m.group(2)); continue; }
+        if (m.matches()) { ctx.put(Long.parseUnsignedLong(m.group(1)), m.group(2)); continue; }
         m = klassLine.matcher(line);
-        if (m.matches()) { klass.put(Long.parseLong(m.group(1)), m.group(2).replace("/", ".")); continue; }
+        if (m.matches()) { klass.put(Long.parseUnsignedLong(m.group(1)), m.group(2).replace("/", ".")); continue; }
         m = allocLine.matcher(line);
-        if (m.matches()) { alloc.add(new long[] {Long.parseLong(m.group(1)), Long.parseLong(m.group(2)), Long.parseLong(m.group(3))}); continue; }
+        if (m.matches()) { alloc.add(new long[] {Long.parseUnsignedLong(m.group(1)), Long.parseUnsignedLong(m.group(2)), Long.parseUnsignedLong(m.group(3))}); continue; }
         m = siteLine.matcher(line);
-        if (m.matches()) sites.add(new Object[] {m.group(1), Long.parseLong(m.group(2)), Long.parseLong(m.group(3)), Long.parseLong(m.group(4))});
+        if (m.matches()) sites.add(new Object[] {m.group(1), Long.parseUnsignedLong(m.group(2)), Long.parseUnsignedLong(m.group(3)), Long.parseUnsignedLong(m.group(4))});
     }
     Function<Long, String> kn = k -> norm(klass.getOrDefault(k, String.format("0x%x", k)));
     // Python built this with a dict comprehension: a repeated key keeps its first position and its last count
-    vmRaw.forEach((k, n) -> r.vm.put(new Pair(kn.apply(Long.parseLong(k.a())), k.b()), n));
+    vmRaw.forEach((k, n) -> r.vm.put(new Pair(kn.apply(Long.parseUnsignedLong(k.a())), k.b()), n));
 
     List<Entry> entries = new ArrayList<>();
     Path map = Path.of(r.prefix + ".perf.map");
     if (Files.exists(map)) {
         for (String l : Files.readAllLines(map)) {
             String[] p2 = l.split(" ", 3);
-            entries.add(new Entry(Long.parseUnsignedLong(p2[0], 16), Long.parseUnsignedLong(p2[1], 16), p2[2]));
+            entries.add(new Entry(hex(p2[0]), hex(p2[1]), p2[2]));
         }
     }
     entries.sort(Comparator.comparingLong(Entry::start).thenComparingLong(Entry::size).thenComparing(Entry::name));
@@ -264,7 +264,7 @@ Run run(String spec) throws IOException {
     if (Files.exists(sc)) {
         for (String l : Files.readAllLines(sc)) {
             String[] p2 = l.split(" ", 4);
-            if (p2.length == 4) scopes.put(Long.parseUnsignedLong(p2[0], 16), new String[] {p2[1], p2[3]});
+            if (p2.length == 4) scopes.put(hex(p2[0]), new String[] {p2[1], p2[3]});
         }
     }
     for (long[] a : alloc) {
@@ -437,4 +437,9 @@ static String fp(double v, int digits, int width) {
     String s = f(v, digits, 0);
     if (!s.startsWith("-")) s = "+" + s;
     return s.length() >= width ? s : " ".repeat(width - s.length()) + s;
+}
+
+// a hex address with or without 0x (JDK 29's Compiler.perfmap and PcScopes write 0x00007f...; older JDKs did not)
+static long hex(String s) {
+    return Long.parseUnsignedLong(s.startsWith("0x") || s.startsWith("0X") ? s.substring(2) : s, 16);
 }

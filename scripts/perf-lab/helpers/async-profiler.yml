@@ -100,11 +100,19 @@ scripts:
           then:
             - set-state: AP_OUT ${{REPO_DIR}}/logs/${{format:flamegraph}}.${{suffix:html}}
             # bin/jfrconv is a shell script with the converter jar appended: usable as a class path
-            - sh: java -Xmx8g -Dsun.misc.URLClassPath.disableJarChecking -cp bin/jfrconv ${{HELPER_SCRIPTS_DIR}}/async-profiler/JfrAllocCollapsed.java ${{AP_OUT}} ${{AP_OUT}}.alloc.collapsed
+            - sh: java -Xmx8g -Dsun.misc.URLClassPath.disableJarChecking -cp bin/jfrconv ${{HELPER_SCRIPTS_DIR}}/async-profiler/JfrAllocCollapsed.java ${{AP_OUT}} ${{AP_OUT}}.alloc.collapsed && test -s ${{AP_OUT}}.alloc.collapsed && echo "COLLAPSED""_OK"
               timer:
                 30m:
                   - abort: JfrAllocCollapsed did not finish within 30 minutes
-            - sh: java ${{HELPER_SCRIPTS_DIR}}/async-profiler/ApAllocReport.java ${{AP_OUT}}.alloc.collapsed > ${{AP_OUT}}.alloc.txt
+              then:
+                - regex: "COLLAPSED_OK"
+                  else:
+                    - abort: JfrAllocCollapsed failed for ${{AP_OUT}} (see run.log)
+            - sh: java ${{HELPER_SCRIPTS_DIR}}/async-profiler/ApAllocReport.java ${{AP_OUT}}.alloc.collapsed > ${{AP_OUT}}.alloc.txt && test -s ${{AP_OUT}}.alloc.txt && echo "APREPORT""_OK"
+              then:
+                - regex: "APREPORT_OK"
+                  else:
+                    - abort: ApAllocReport failed for ${{AP_OUT}} (see run.log)
             - sh: sed -n '1,/^C2 allocation sites/p' ${{AP_OUT}}.alloc.txt
             - download: ${{AP_OUT}}.alloc.collapsed
             - download: ${{AP_OUT}}.alloc.txt

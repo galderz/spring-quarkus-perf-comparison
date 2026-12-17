@@ -80,5 +80,10 @@ scripts:
         - abort: bpf-stop failed for ${{prefix}} (see run.log)
     # inlined frames, bci and line of each recorded C2 site (Serviceability Agent; the JVM pauses for a few s)
     - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh scopes ${{pid}} ${{prefix}}
-    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh report ${{prefix}}
+    # the report used to fail (AllocReport.java exceptions) with the run carrying on and an empty .txt downloaded
+    - sh: bash ${{BPF_SCRIPTS_DIR}}/bpf-alloc.sh report ${{prefix}} && test -s ${{prefix}}.txt && echo "REPORT""_OK"
+      then:
+        - regex: "REPORT_OK"
+          else:
+            - abort: bpf-alloc.sh report failed for ${{prefix}} (see run.log)
     - sh: sed -n '1,/^Top (entry point, class)/p' ${{prefix}}.txt
