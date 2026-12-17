@@ -28,9 +28,14 @@ scripts:
           else:
             - abort: config.profiler.epsilon_dump_dir '${{config.profiler.epsilon_dump_dir}}' is not a directory
     - log: Epsilon heap dump (${{name}}) of pid ${{pid}}
+    # epsilon.<runtime>-<iteration>.<name>.times: start= and end= of the dump in epoch ms, so that the caller can check
+    # that the dumps bracket the phases they should (compare with the phase times in Hyperfoil's all.json)
     - sh: >
+        T=${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.times;
+        echo "start=$(date +%s%3N)" > "$T";
         "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.heap_dump -all
-        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof
+        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof;
+        echo "end=$(date +%s%3N)" >> "$T"
       timer:
         30m:
           - abort: the ${{name}} heap dump did not finish within 30 minutes
