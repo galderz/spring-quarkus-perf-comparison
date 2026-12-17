@@ -73,10 +73,17 @@ phases:
                       headers:
                         accept: application/json
 
+  # A pause between warm-up and load. Not a `noop` phase: Hyperfoil finishes a noop phase as soon as it starts
+  # (PhaseInstanceImpl$Noop.proceed() calls finish()) whatever its duration, so the load test began 5 ms after the
+  # warm-up (all.json of the runs before this change). One session that only waits lasts the full pause.
   - cooldown:
-      noop:
-        startAfter: warmup
-        duration: !param WARMUP_PAUSE_DURATION 30s
+      atOnce:
+        users: 1
+        startAfterStrict: warmup
+        scenario:
+          orderedSequences:
+            - pause:
+                - thinkTime: !param WARMUP_PAUSE_DURATION 30s
 
   - logStart:
       atOnce:
