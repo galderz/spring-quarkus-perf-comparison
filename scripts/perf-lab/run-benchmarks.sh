@@ -79,6 +79,10 @@ help() {
   echo "                                                              'load' = first dump before the warm-up"
   echo "  --epsilon-dump-dir <DIR>                                Absolute directory for the epsilon heap dumps (on <HOST>)"
   echo "                                                              Default: ${PROFILER_WINDOW}"
+  echo "  --epsilon-start-delay <DURATION>                       epsilon window steady: first dump this long after the load generator starts"
+  echo "                                                              Default: 135s (warm-up 2m + half of the 30s pause)"
+  echo "  --load-params <PARAMS>                                  Hyperfoil template parameters for the load test, e.g."
+  echo "                                                              '-PWARMUP_DURATION=30s -PLOAD_DURATION=10s' (see load-tests/*.hf.yml)"
   echo "  --async-profiler-home <DIR>                             use this async-profiler build (with bin/asprof, lib/) instead of"
   echo "                                                              downloading a release (JDK 28 needs a build newer than 4.6)"
   echo "  --quarkus-build-config-args <QUARKUS_BUILD_CONFIG_ARGS> Quarkus app configuration properties fixed at build time"
@@ -169,6 +173,8 @@ print_values() {
   echo "  PROFILER_WINDOW: $PROFILER_WINDOW"
   echo "  ASYNC_PROFILER_HOME: $ASYNC_PROFILER_HOME"
   echo "  EPSILON_DUMP_DIR: $EPSILON_DUMP_DIR"
+  echo "  EPSILON_START_DELAY: $EPSILON_START_DELAY"
+  echo "  LOAD_PARAMS: $LOAD_PARAMS"
   echo "  QUARKUS_BUILD_CONFIG_ARGS: $QUARKUS_BUILD_CONFIG_ARGS"
   echo "  QUARKUS_VERSION: $QUARKUS_VERSION"
   echo "  RUNTIMES: ${RUNTIMES[@]}"
@@ -313,6 +319,8 @@ ${JBANG_CMD} io.hyperfoil.tools:qDup:0.11.0 \
     -S config.profiler.window="${PROFILER_WINDOW}" \
     -S config.profiler.async_profiler_home="${ASYNC_PROFILER_HOME}" \
     -S config.profiler.epsilon_dump_dir="${EPSILON_DUMP_DIR}" \
+    -S config.profiler.epsilon_start_delay="${EPSILON_START_DELAY}" \
+    -S config.load.params="${LOAD_PARAMS}" \
     -S config.repo.branch=${SCM_REPO_BRANCH} \
     -S config.repo.url=${SCM_REPO_URL} \
     -S config.repo.scenario=${SCENARIO} \
@@ -361,6 +369,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   PROFILER_WINDOW="steady"
   ASYNC_PROFILER_HOME=""
   EPSILON_DUMP_DIR=""
+  EPSILON_START_DELAY="135s"
+  LOAD_PARAMS=""
   QUARKUS_BUILD_CONFIG_ARGS=""
   QUARKUS_VERSION=""
   ALLOWED_RUNTIMES=("quarkus3-jvm" "quarkus3-leyden" "quarkus3-virtual" "quarkus3-virtual-leyden" "quarkus3-native" "spring3-jvm" "spring3-leyden" "spring3-virtual" "spring3-virtual-leyden" "spring3-jvm-aot" "spring3-native" "spring4-jvm" "spring4-leyden" "spring4-virtual" "spring4-virtual-leyden" "spring4-jvm-aot" "spring4-native")
@@ -515,6 +525,16 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 
       --epsilon-dump-dir)
         EPSILON_DUMP_DIR="$2"
+        shift 2
+        ;;
+
+      --epsilon-start-delay)
+        EPSILON_START_DELAY="$2"
+        shift 2
+        ;;
+
+      --load-params)
+        LOAD_PARAMS="$2"
         shift 2
         ;;
 

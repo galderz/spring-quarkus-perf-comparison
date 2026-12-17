@@ -15,8 +15,10 @@ name: epsilon
 # The second dump is taken right after the load generator exits, after the first dump has finished.
 #
 # Dumps go to config.profiler.epsilon_dump_dir (absolute; the run directory of the caller), not to the harness logs:
-#   epsilon.<runtime>-<iteration>.start.hprof
-#   epsilon.<runtime>-<iteration>.end.hprof
+#   epsilon.<runtime>-<iteration>.start.hprof.gz
+#   epsilon.<runtime>-<iteration>.end.hprof.gz
+# gzipped (-gz=1): an Epsilon heap holds every object since startup, tens of GB at full load, and two plain dumps
+# did not fit on the disk of the VM it runs in. JOL reads .hprof.gz directly.
 # jcmd is the one next to the java on the PATH, i.e. of the JDK the app runs on. HotSpot never overwrites an
 # existing dump file, so a leftover file of the same name fails the dump (and the run).
 scripts:
@@ -33,8 +35,8 @@ scripts:
     - sh: >
         T=${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.times;
         echo "start=$(date +%s%3N)" > "$T";
-        "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.heap_dump -all
-        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof;
+        "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.heap_dump -all -gz=1
+        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof.gz;
         echo "end=$(date +%s%3N)" >> "$T"
       timer:
         30m:
