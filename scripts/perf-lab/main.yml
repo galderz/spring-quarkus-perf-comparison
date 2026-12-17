@@ -653,6 +653,7 @@ scripts:
             async: true
           with:
             log_file: ${{LOG_FILE}}
+            pid: ${{JVM_PID}}
             log_regex: ${{APP_LOG_REGEX}}
         - wait-for: LOG_REGEX_REACHED
         # bpf: attach once the app is up but before any load, so that the whole load (warm-up included) is traced
@@ -877,17 +878,26 @@ scripts:
         var-name: RUN.output.results.${{RUNTIME_NAME}}.load.avApp5xxErrors
         array: RUN.output.results.${{RUNTIME_NAME}}.load.app5xxErrors
 
+  # Waits until the app log matches log_regex (an ERE), at most config.app.start_timeout seconds (default 600).
+  # It used to run `tail -f` with a watch that sent ctrlC on a match and a 1 min timer: when the start line was
+  # already in the log, the match (and the ctrlC) could come before tail itself was running, tail never ended,
+  # and the timer aborted the run a minute after the regex had matched (with a message saying 10 minutes).
+  # This loop ends by itself, and also stops when the app process (pid) exits before it has started.
   watch-log:
-    - sh: tail -f ${{log_file}}
-      watch:
-        - regex: "${{log_regex}}"
+    - sh: >
+        timeout ${{config.app.start_timeout:600}} bash -c
+        'until grep -qE "${{log_regex}}" "${{log_file}}"; do kill -0 ${{pid}} 2>/dev/null || { echo "APP""_EXITED"; exit 0; }; sleep 0.2; done; echo "LOG_REGEX""_FOUND"'
+        || echo "LOG_REGEX""_TIMEOUT"
+      then:
+        - regex: "LOG_REGEX_FOUND"
           then:
-            - ctrlC
             - signal: LOG_REGEX_REACHED
-      timer:
-        1m:
-          - ctrlC
-          - abort: Log file ${{log_file}} didn't match regex ${{log_regex}} after 10 minutes
+          else:
+            - regex: "APP_EXITED"
+              then:
+                - abort: the app (pid ${{pid}}) exited before ${{log_file}} matched ${{log_regex}}
+              else:
+                - abort: Log file ${{log_file}} didn't match regex ${{log_regex}} within ${{config.app.start_timeout:600}} s
 
   monitor-processes:
     - set-signal: LOAD_TEST_COMPLETE 1
