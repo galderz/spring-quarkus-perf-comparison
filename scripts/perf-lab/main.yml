@@ -295,21 +295,19 @@ scripts:
     - sh: mkdir -p ${{REPO_DIR}}/logs
     - sh: cd ${{REPO_DIR}}
     - log: "Repository url: ${{config.repo.url}}"
-    # Check if config.repo.url is a folder then copy to REPO_DIR
-    # It allows you to make changes locally without push to a remote repository
-    - sh: "[ -d \"${{config.repo.url}}\" ] && echo true || echo false"
+    # A local folder is cloned too (unpushed commits work), at config.repo.branch. It used to be copied with
+    # `cp -R`: the working tree of whatever branch was checked out, uncommitted changes included, while
+    # config.repo.branch (recorded in metrics.json) was ignored.
+    - log: Cloning project repo ${{config.repo.branch}}@${{config.repo.url}}
+    - sh: git clone -q -b ${{config.repo.branch}} ${{config.repo.url}} ${{PROJ_REPO_NAME}} && echo "CLONE""_OK"
       then:
-        - regex: true
-          then:
-          - sh: cp -R ${{config.repo.url}} ${{REPO_DIR}}
-        - regex: false
-          then:
-          - log: Cloning project repo ${{config.repo.branch}}@${{config.repo.url}}
-          - sh: git clone -b ${{config.repo.branch}} ${{config.repo.url}}
-          - sh: cd ${{PROJ_REPO_NAME}}
-          - log: Checked out repo
-          - sh: git remote get-url origin
-          - sh: git branch --show-current
+        - regex: "CLONE_OK"
+          else:
+            - abort: could not clone branch ${{config.repo.branch}} of ${{config.repo.url}}
+    - sh: cd ${{PROJ_REPO_NAME}}
+    - log: Checked out repo
+    - sh: git remote get-url origin
+    - sh: git branch --show-current
 
   update-runtime-version:
     - log: "Updating version: ${{RUNTIMECMD.updateVersion:}}"
