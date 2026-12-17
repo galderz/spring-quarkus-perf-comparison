@@ -401,6 +401,15 @@ scripts:
           with:
             RUNTIMECMD: ${{RUNTIMECMD}}
 
+  # An empty RSS (pmap printed nothing, or the app had exited) used to be pushed as "" and made the metrics.json
+  # download abort in the cleanup phase (ENV.ABORTED, no metrics.json); now the run stops where it happens.
+  require-rss:
+    - sh: echo "RSS=${{value}}"
+      then:
+        - regex: "^RSS=[0-9]+$"
+          else:
+            - abort: no ${{what}} (rss-kb.sh printed '${{value}}'; is the app still running?)
+
   abort-script-not-found:
     - abort: script not found
 
@@ -543,17 +552,25 @@ scripts:
         - sh: ${{RUNTIMECMD.runCmd}} &>${{REPO_DIR}}/logs/measure-rss-${{RUNTIMECMD.name}}-${{ITERATION}}.log &
         - sh: APP_PID=$!
         - sh: sleep ${{PAUSE_TIME}}
-        - sh: pmap -x $APP_PID | grep total | awk '{print $4}'
+        - sh: ${{HELPER_SCRIPTS_DIR}}/rss-kb.sh $APP_PID ${{REPO_DIR}}/logs/rss-source.txt
           then:
             - set-state: RSS_STARTUP
+        - script: require-rss
+          with:
+            value: ${{RSS_STARTUP:}}
+            what: RSS at startup
         - script: state-array-push
           with:
             array: RUN.output.results.${{RUNTIMECMD.name}}.rss.startup
             value: ${{= ${{RSS_STARTUP}}/1024 }}
         - sh: curl -s  ${{TARGET_URL}} > /dev/null
-        - sh: pmap -x $APP_PID | grep total | awk '{print $4}'
+        - sh: ${{HELPER_SCRIPTS_DIR}}/rss-kb.sh $APP_PID ${{REPO_DIR}}/logs/rss-source.txt
           then:
             - set-state: FIRST_REQUEST
+        - script: require-rss
+          with:
+            value: ${{FIRST_REQUEST:}}
+            what: RSS after the first request
         - script: state-array-push
           with:
             array: RUN.output.results.${{RUNTIMECMD.name}}.rss.firstRequest
@@ -572,6 +589,7 @@ scripts:
 
   run-load-test:
     - log: Running workload
+    - queue-download: ${{REPO_DIR}}/logs/rss-source.txt
     - sh: cd ${{RUNTIMECMD.dir}}
     - set-state: RUNTIME_NAME ${{RUNTIMECMD.name}}
     - queue-download: ${{HYPERFOIL_LOGS_DIR}}
@@ -829,16 +847,13 @@ scripts:
             array: RUN.output.results.${{RUNTIME_NAME}}.load.app5xxErrors
             value: ${{APP_5XX_ERRORS}}
 
-        - sh: pmap -x $PID | grep total | awk '{print $4}'
+        - sh: ${{HELPER_SCRIPTS_DIR}}/rss-kb.sh $PID ${{REPO_DIR}}/logs/rss-source.txt
           then:
             - set-state: RSS
-        # an empty RSS (the app had exited) used to be recorded as "" and made the metrics.json download abort in
-        # the cleanup phase
-        - read-state: ${{RSS}}
-          then:
-            - regex: "^[0-9]+$"
-              else:
-                - abort: no RSS after the load test, the app (pid ${{JVM_PID}}) is not running
+        - script: require-rss
+          with:
+            value: ${{RSS:}}
+            what: RSS after the load test
         - script: state-array-push
           with:
             array: RUN.output.results.${{RUNTIME_NAME}}.load.rss
