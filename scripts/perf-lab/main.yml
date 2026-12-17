@@ -832,6 +832,13 @@ scripts:
         - sh: pmap -x $PID | grep total | awk '{print $4}'
           then:
             - set-state: RSS
+        # an empty RSS (the app had exited) used to be recorded as "" and made the metrics.json download abort in
+        # the cleanup phase
+        - read-state: ${{RSS}}
+          then:
+            - regex: "^[0-9]+$"
+              else:
+                - abort: no RSS after the load test, the app (pid ${{JVM_PID}}) is not running
         - script: state-array-push
           with:
             array: RUN.output.results.${{RUNTIME_NAME}}.load.rss
@@ -840,6 +847,10 @@ scripts:
           with:
             array: RUN.output.results.${{RUNTIME_NAME}}.load.throughputDensity
             value: ${{= ${{THROUGHPUT}}/${{RSS}}*1024 }}
+        # helpers/app-inspect.yml: JVM, flags and value/identity classes of the live app, after every measurement
+        - script: app-inspect
+          with:
+            pid: ${{JVM_PID}}
         - signal: LOAD_TEST_COMPLETE
         - sh: kill -15 $PID
         - sh: sleep ${{PAUSE_TIME}}

@@ -1,0 +1,40 @@
+name: app-inspect
+# What the application JVM of a load test really was, read from the live process right after the load (after
+# the RSS measurement, before the app is stopped), in every profiler mode. Callers check it against what they
+# asked for: the JVM and its flags, and whether classes are value or identity classes at run time (a value class
+# compiled with preview is an identity class when the JVM runs without --enable-preview, and Quarkus may load a
+# transformed copy of a library class).
+#
+# Writes ${{REPO_DIR}}/logs/app-inspect.<runtime>-<iteration>.txt (downloaded), in sections:
+#   ### java          the java on the PATH (resolved), which started the app
+#   ### VM.version    jcmd VM.version
+#   ### VM.command_line
+#   ### properties    java.home, java.version, java.vm.version
+#   ### classes       one line per loaded class: <name><TAB><access flags><TAB><class loader>, from jcmd VM.classes
+#                     -verbose ('value' or 'identity' in the access flags)
+#   ### jars          sha256 of the jars in the app's build folder (quarkus-app/lib/main, quarkus-app/quarkus)
+#   ### end
+# jcmd is the one next to the java on the PATH, i.e. of the JDK the app runs on.
+scripts:
+  app-inspect:
+    - set-state: APP_INSPECT_FILE ${{REPO_DIR}}/logs/app-inspect.${{RUNTIME_NAME}}-${{ITERATION}}.txt
+    - queue-download: ${{APP_INSPECT_FILE}}
+    - sh: >
+        J="$(readlink -f "$(command -v java)")"; JCMD="$(dirname "$J")/jcmd";
+        { echo "### java"; echo "$J";
+        echo "### VM.version"; "$JCMD" ${{pid}} VM.version;
+        echo "### VM.command_line"; "$JCMD" ${{pid}} VM.command_line;
+        echo "### properties"; "$JCMD" ${{pid}} VM.system_properties | grep -E '^java\.(home|version|vm\.version)=';
+        echo "### classes";
+        "$JCMD" ${{pid}} VM.classes -verbose | awk '
+        /^[^ ].* \{0x[0-9a-f]+\}$/ { name = $1; access = ""; loader = ""; next }
+        name != "" && access == "" && /^ - access:/ { sub(/^ - access: */, ""); access = $0; next }
+        name != "" && loader == "" && /^ - class loader data:/ { sub(/^ - class loader data: */, ""); loader = $0;
+          printf "%s\t%s\t%s\n", name, access, loader; name = "" }';
+        echo "### jars"; sha256sum ${{RUNTIME_BUILD_DIR}}/quarkus-app/lib/main/*.jar ${{RUNTIME_BUILD_DIR}}/quarkus-app/quarkus/*.jar 2>/dev/null;
+        echo "### end"; } > ${{APP_INSPECT_FILE}} 2>&1
+    - sh: grep -c . ${{APP_INSPECT_FILE}}; grep -A3 '^### VM.version' ${{APP_INSPECT_FILE}}; tail -1 ${{APP_INSPECT_FILE}}
+      then:
+        - regex: "### end"
+          else:
+            - abort: app-inspect did not finish ${{APP_INSPECT_FILE}}
