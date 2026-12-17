@@ -1,50 +1,50 @@
 name: epsilon
-# Allocation counts from heap dumps with Epsilon GC (config.profiler.name == epsilon).
+# Allocation counts with Epsilon GC (config.profiler.name == epsilon).
 #
-# Epsilon never frees memory, so a heap dump holds every object allocated before it. Two dumps, at the start and at
-# the end of a window, give the instances allocated in between. The caller (colata/mw-valhalla-999
-# run-benchmark.sh --mode epsilon) runs the app with -XX:+UseEpsilonGC -XX:+ExitOnOutOfMemoryError and a heap large
-# enough for warm-up plus load, runs JOL heapdump-stats on both dumps and divides by the requests of the window
-# (Hyperfoil all.json).
+# Epsilon never frees memory, so the heap holds every object allocated since startup. Two class histograms of the
+# whole heap (jcmd GC.class_histogram -all: unreachable objects included), at the start and at the end of a window,
+# give the instances allocated in between. The caller (colata/mw-valhalla-999 run-benchmark.sh --mode epsilon) runs
+# the app with -XX:+UseEpsilonGC -XX:+ExitOnOutOfMemoryError and a heap large enough for warm-up plus load, and
+# divides the difference by the requests of the window (Hyperfoil all.json).
+#
+# Histograms, not heap dumps: a dump of a 20-25 GB Epsilon heap took ~170 s even gzipped (and did not fit on the
+# VM's disk unzipped), so the start dump ran over the pause into the load test, whose requests all timed out.
+# GC.class_histogram -all gives the same instance counts as JOL on a dump (checked on JDK 29) in seconds.
 #
 # config.profiler.window:
-#   load    first dump once the app has started, before any request (warm-up and load)
-#   steady  first dump in the pause between the warm-up and the load phase (load phase only):
+#   load    first histogram once the app has started, before any request (warm-up and load)
+#   steady  first histogram in the pause between the warm-up and the load phase (load phase only):
 #           config.profiler.epsilon_start_delay after the load generator starts (default 135s = warm-up 2m + half of
 #           the 30s pause in load-tests/load-test-fixed-threads-read-all.hf.yml)
-# The second dump is taken right after the load generator exits, after the first dump has finished.
+# The second histogram is taken right after the load generator exits, after the first one has finished.
 #
-# Dumps go to config.profiler.epsilon_dump_dir (absolute; the run directory of the caller), not to the harness logs:
-#   epsilon.<runtime>-<iteration>.start.hprof.gz
-#   epsilon.<runtime>-<iteration>.end.hprof.gz
-# gzipped (-gz=1): an Epsilon heap holds every object since startup, tens of GB at full load, and two plain dumps
-# did not fit on the disk of the VM it runs in. JOL reads .hprof.gz directly.
-# jcmd is the one next to the java on the PATH, i.e. of the JDK the app runs on. HotSpot never overwrites an
-# existing dump file, so a leftover file of the same name fails the dump (and the run).
+# Written to config.profiler.epsilon_dump_dir (absolute; the run directory of the caller), not to the harness logs:
+#   epsilon.<runtime>-<iteration>.start.histo.txt, epsilon.<runtime>-<iteration>.end.histo.txt
+#   epsilon.<runtime>-<iteration>.<name>.times: start= and end= in epoch ms, so that the caller can check that
+#   they bracket the phases they should (compare with the phase times in Hyperfoil's all.json)
+# jcmd is the one next to the java on the PATH, i.e. of the JDK the app runs on.
 scripts:
-  # dump now; signals EPSILON_START_DONE after a start dump
+  # histogram now; signals EPSILON_START_DONE after the start one
   epsilon-dump:
     - sh: test -d "${{config.profiler.epsilon_dump_dir}}" && echo "EPSILON_DIR""_OK" || echo "missing"
       then:
         - regex: "EPSILON_DIR_OK"
           else:
             - abort: config.profiler.epsilon_dump_dir '${{config.profiler.epsilon_dump_dir}}' is not a directory
-    - log: Epsilon heap dump (${{name}}) of pid ${{pid}}
-    # epsilon.<runtime>-<iteration>.<name>.times: start= and end= of the dump in epoch ms, so that the caller can check
-    # that the dumps bracket the phases they should (compare with the phase times in Hyperfoil's all.json)
+    - log: Epsilon class histogram (${{name}}) of pid ${{pid}}
     - sh: >
-        T=${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.times;
-        echo "start=$(date +%s%3N)" > "$T";
-        "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.heap_dump -all -gz=1
-        ${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}}.hprof.gz;
-        echo "end=$(date +%s%3N)" >> "$T"
+        P=${{config.profiler.epsilon_dump_dir}}/epsilon.${{RUNTIME_NAME}}-${{ITERATION}}.${{name}};
+        echo "start=$(date +%s%3N)" > "$P.times";
+        "$(dirname "$(readlink -f "$(command -v java)")")/jcmd" ${{pid}} GC.class_histogram -all > "$P.histo.txt";
+        echo "end=$(date +%s%3N)" >> "$P.times";
+        grep -q '^Total ' "$P.histo.txt" && echo "HISTO""_OK" || echo "HISTO_FAILED"
       timer:
-        30m:
-          - abort: the ${{name}} heap dump did not finish within 30 minutes
+        10m:
+          - abort: the ${{name}} class histogram did not finish within 10 minutes
       then:
-        - regex: "Heap dump file created"
+        - regex: "HISTO_OK"
           else:
-            - abort: the ${{name}} heap dump failed (see run.log)
+            - abort: the ${{name}} class histogram failed (see run.log and the .histo.txt file)
     - read-state: ${{name}}
       then:
         - regex: "^start$"
