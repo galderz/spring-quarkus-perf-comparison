@@ -56,9 +56,42 @@ test_count_cpus() {
     "8" "$(count_cpus "0-3,8-11")"
 }
 
+test_validate_nolla() {
+  local t
+  t="$(mktemp -d)"
+  touch "$t/agent.jar" "$t/cli.jar"
+  nolla_ok() { validate_nolla >/dev/null && echo ok || echo error; }
+
+  PROFILER=none NOLLA_AGENT="" NOLLA_CLI="" NOLLA_DIR="" NOLLA_OPTIONS=""
+  assert_equals "nolla options ignored for other profilers" "ok" "$(nolla_ok)"
+
+  PROFILER=nolla NOLLA_AGENT="$t/agent.jar" NOLLA_CLI="$t/cli.jar" NOLLA_DIR="$t"
+  assert_equals "nolla with agent, CLI and directory" "ok" "$(nolla_ok)"
+
+  NOLLA_OPTIONS="workCounter=a:type=b:Count,window=10s"
+  assert_equals "nolla with extra options" "ok" "$(nolla_ok)"
+
+  NOLLA_OPTIONS="out=/tmp/x"
+  assert_equals "nolla refuses out= in the options" "error" "$(nolla_ok)"
+
+  NOLLA_OPTIONS="window"
+  assert_equals "nolla refuses an option without a value" "error" "$(nolla_ok)"
+
+  NOLLA_OPTIONS="" NOLLA_DIR="relative/dir"
+  assert_equals "nolla refuses a relative directory" "error" "$(nolla_ok)"
+
+  NOLLA_DIR="$t" NOLLA_AGENT="agent.jar"
+  assert_equals "nolla refuses a relative agent jar" "error" "$(nolla_ok)"
+
+  NOLLA_AGENT="$t/agent.jar" NOLLA_CLI=""
+  assert_equals "nolla refuses a missing CLI" "error" "$(nolla_ok)"
+  rm -rf "$t"
+}
+
 # --- Run tests ---
 
 test_count_cpus
+test_validate_nolla
 
 # --- Summary ---
 

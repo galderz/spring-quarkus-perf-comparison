@@ -1,0 +1,69 @@
+name: nolla
+# Nolla (https://github.com/galderz/nolla) on the load test (config.profiler.name == nolla).
+#
+# Nolla is a Java agent that finds JEP 401 value-class opportunities in steady-state hot code, plus an offline CLI
+# that turns the agent's run directory into a report. The caller (colata/mw-valhalla-999 run-benchmark.sh
+# --mode nolla) passes the agent jar, the CLI launcher jar and an absolute directory:
+#   config.profiler.nolla_agent    nolla.agent.jar
+#   config.profiler.nolla_cli      nolla.cli.jar (an executable launcher jar)
+#   config.profiler.nolla_dir      absolute directory on the target host (the caller's run directory)
+#   config.profiler.nolla_options  extra agent options, comma-separated key=value (e.g. workCounter=...), may be empty
+#
+# Only the load-test JVM gets the agent: `--enable-preview -javaagent:<agent>=out=<run dir>[,<options>]` goes in front
+# of `-jar` of its command line (as syncjfr does), not into BASE_JAVA_CMD, so time to first request and RSS run
+# without it. The agent's run directory is <nolla_dir>/nolla.<runtime>-<iteration>.
+# After the load test the app is stopped with SIGTERM; nolla-report waits until the JVM has exited (the agent's
+# shutdown hook closes the last window and JFR writes profile.jfr), then runs
+#   java -jar <cli> report <run dir> -o <run dir>/report.html --json <run dir>/report.json
+# with the java on the PATH (the JDK the app ran on). A missing run directory, a JVM that does not exit or a failed
+# report aborts the run.
+scripts:
+  # sets RUN.NOLLA_RUN_DIR and RUN.NOLLA_RUN_CMD (the command line with the agent in front of -jar); RUN state, so
+  # that the calling script sees them
+  nolla-configure:
+    - set-state: RUN.NOLLA_RUN_DIR ${{config.profiler.nolla_dir}}/nolla.${{RUNTIME_NAME}}-${{ITERATION}}
+    - sh: >
+        test -f "${{config.profiler.nolla_agent}}" && test -f "${{config.profiler.nolla_cli}}" && test -d "${{config.profiler.nolla_dir}}"
+        && ! test -e "${{NOLLA_RUN_DIR}}" && echo "NOLLA_CONFIG""_OK" || echo "NOLLA_CONFIG_BAD"
+      then:
+        - regex: "NOLLA_CONFIG_OK"
+          else:
+            - abort: "nolla: agent '${{config.profiler.nolla_agent}}' or CLI '${{config.profiler.nolla_cli}}' missing, '${{config.profiler.nolla_dir}}' not a directory, or '${{NOLLA_RUN_DIR}}' already exists"
+    - set-state: RUN.NOLLA_AGENT_OPTIONS out=${{NOLLA_RUN_DIR}}${{= '${{config.profiler.nolla_options:}}' === '' ? '' : ',${{config.profiler.nolla_options:}}' }}
+    - sh: echo "${{RUNTIMECMD.runCmd}}" | sed 's# -jar # --enable-preview -javaagent:${{config.profiler.nolla_agent}}=${{NOLLA_AGENT_OPTIONS}} -jar #'
+      then:
+        - set-state: RUN.NOLLA_RUN_CMD
+    - sh: echo "${{NOLLA_RUN_CMD}}" | grep -qF -- "-javaagent:${{config.profiler.nolla_agent}}=" && echo "NOLLA_CMD""_OK" || echo "NOLLA_CMD_BAD"
+      then:
+        - regex: "NOLLA_CMD_OK"
+          else:
+            - abort: "nolla: no ' -jar ' in the command line of ${{RUNTIME_NAME}}, so the agent could not be added"
+    - log: "nolla: agent options ${{NOLLA_AGENT_OPTIONS}}"
+
+  # after kill -15 of the app: wait for the JVM to exit, then write the report into the agent's run directory
+  nolla-report:
+    - sh: >
+        timeout ${{config.profiler.nolla_exit_timeout:180}} bash -c 'while kill -0 ${{pid}} 2>/dev/null; do sleep 0.5; done'
+        && echo "APP""_GONE" || echo "APP_ALIVE"
+      then:
+        - regex: "APP_GONE"
+          else:
+            - abort: "nolla: the app (pid ${{pid}}) did not exit within ${{config.profiler.nolla_exit_timeout:180}} s of SIGTERM"
+    - sh: test -d "${{NOLLA_RUN_DIR}}" && echo "NOLLA_DIR""_OK" || echo "NOLLA_DIR_MISSING"
+      then:
+        - regex: "NOLLA_DIR_OK"
+          else:
+            - abort: "nolla: the agent wrote no run directory ${{NOLLA_RUN_DIR}} (see the app log)"
+    - log: "nolla: report of ${{NOLLA_RUN_DIR}}"
+    - sh: >
+        java -jar "${{config.profiler.nolla_cli}}" report "${{NOLLA_RUN_DIR}}"
+        -o "${{NOLLA_RUN_DIR}}/report.html" --json "${{NOLLA_RUN_DIR}}/report.json"
+        >"${{NOLLA_RUN_DIR}}/report.log" 2>&1
+        && echo "NOLLA_REPORT""_OK" || echo "NOLLA_REPORT_FAILED rc=$?"
+      timer:
+        15m:
+          - abort: "nolla: the report did not finish within 15 minutes"
+      then:
+        - regex: "NOLLA_REPORT_OK"
+          else:
+            - abort: "nolla: the report failed (see ${{NOLLA_RUN_DIR}}/report.log)"

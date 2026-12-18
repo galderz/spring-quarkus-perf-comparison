@@ -64,11 +64,13 @@ help() {
   echo "  --output-dir <OUTPUT_DIR>                               The directory containing the run output"
   echo "                                                              Default: ${OUTPUT_DIR}"
   echo "  --profiler <PROFILER>                                   Enable profiling"
-  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph, bpf, epsilon"
+  echo "                                                              Accepted values: none, jfr, syncjfr, flamegraph, bpf, epsilon, nolla"
   echo "                                                              'jfr' and 'flamegraph' use async-profiler. 'syncjfr' uses the built-in JVM Java Flight Recorder (JFR)."
   echo "                                                              'bpf' counts allocations per HotSpot entry point with bpftrace uprobes (Linux, root, uprobes; see helpers/bpf.yml)."
   echo "                                                              'epsilon' takes two class histograms (jcmd GC.class_histogram -all) around the load window, for runs with"
   echo "                                                              -XX:+UseEpsilonGC; needs --epsilon-dump-dir (see helpers/epsilon.yml)."
+  echo "                                                              'nolla' runs the load-test JVM with --enable-preview and the Nolla agent, then writes the Nolla report;"
+  echo "                                                              needs --nolla-agent, --nolla-cli and --nolla-dir (see helpers/nolla.yml)."
   echo "                                                              Default: ${PROFILER}"
   echo "  --profiler-events <EVENTS>                              async-profiler events (jfr, flamegraph)"
   echo "                                                              Default: ${PROFILER_EVENTS}"
@@ -81,6 +83,11 @@ help() {
   echo "                                                              Default: ${PROFILER_WINDOW}"
   echo "  --epsilon-start-delay <DURATION>                       epsilon window steady: first dump this long after the load generator starts"
   echo "                                                              Default: 135s (warm-up 2m + half of the 30s pause)"
+  echo "  --nolla-agent <JAR>                                     nolla: the Nolla agent jar (nolla.agent.jar)"
+  echo "  --nolla-cli <JAR>                                       nolla: the Nolla CLI launcher jar (nolla.cli.jar), run with the app's java"
+  echo "  --nolla-dir <DIR>                                       nolla: absolute directory (on <HOST>) for the agent's run directories"
+  echo "                                                              (nolla.<runtime>-<iteration>/, with report.html and report.json)"
+  echo "  --nolla-options <OPTIONS>                               nolla: extra agent options, comma-separated key=value, e.g. workCounter=..."
   echo "  --load-params <PARAMS>                                  Hyperfoil template parameters for the load test, e.g."
   echo "                                                              '-PWARMUP_DURATION=30s -PLOAD_DURATION=10s' (see load-tests/*.hf.yml)"
   echo "  --async-profiler-home <DIR>                             use this async-profiler build (with bin/asprof, lib/) instead of"
@@ -148,6 +155,35 @@ validate_values() {
   fi
 }
 
+# validate_nolla: prints an error and returns 1 unless --profiler nolla has absolute paths for the agent jar, the CLI
+# jar and the directory (on <HOST>: helpers/nolla.yml checks that they exist there), and
+# the extra options are key=value pairs without the out= that helpers/nolla.yml sets
+validate_nolla() {
+  [[ "$PROFILER" == "nolla" ]] || return 0
+  local opt opts
+  if [[ "$NOLLA_AGENT" != /*.jar ]]; then
+    echo "!! [ERROR] --profiler nolla needs --nolla-agent with the absolute path of the agent jar (got '$NOLLA_AGENT')!!"
+    return 1
+  fi
+  if [[ "$NOLLA_CLI" != /*.jar ]]; then
+    echo "!! [ERROR] --profiler nolla needs --nolla-cli with the absolute path of the CLI launcher jar (got '$NOLLA_CLI')!!"
+    return 1
+  fi
+  if [[ "$NOLLA_DIR" != /* ]]; then
+    echo "!! [ERROR] --profiler nolla needs --nolla-dir with an absolute directory (got '$NOLLA_DIR')!!"
+    return 1
+  fi
+  if [[ -n "$NOLLA_OPTIONS" ]]; then
+    IFS=, read -ra opts <<< "$NOLLA_OPTIONS"
+    for opt in "${opts[@]}"; do
+      if [[ ! "$opt" =~ ^[A-Za-z]+=[^[:space:]]+$ || "$opt" == out=* ]]; then
+        echo "!! [ERROR] --nolla-options: '$opt' is not key=value, or is out= (set by --nolla-dir)!!"
+        return 1
+      fi
+    done
+  fi
+}
+
 print_values() {
   echo
   echo "#####################"
@@ -175,6 +211,10 @@ print_values() {
   echo "  EPSILON_DUMP_DIR: $EPSILON_DUMP_DIR"
   echo "  EPSILON_START_DELAY: $EPSILON_START_DELAY"
   echo "  LOAD_PARAMS: $LOAD_PARAMS"
+  echo "  NOLLA_AGENT: $NOLLA_AGENT"
+  echo "  NOLLA_CLI: $NOLLA_CLI"
+  echo "  NOLLA_DIR: $NOLLA_DIR"
+  echo "  NOLLA_OPTIONS: $NOLLA_OPTIONS"
   echo "  QUARKUS_BUILD_CONFIG_ARGS: $QUARKUS_BUILD_CONFIG_ARGS"
   echo "  QUARKUS_VERSION: $QUARKUS_VERSION"
   echo "  RUNTIMES: ${RUNTIMES[@]}"
@@ -321,6 +361,10 @@ ${JBANG_CMD} io.hyperfoil.tools:qDup:0.11.0 \
     -S config.profiler.epsilon_dump_dir="${EPSILON_DUMP_DIR}" \
     -S config.profiler.epsilon_start_delay="${EPSILON_START_DELAY}" \
     -S config.load.params="${LOAD_PARAMS}" \
+    -S config.profiler.nolla_agent="${NOLLA_AGENT}" \
+    -S config.profiler.nolla_cli="${NOLLA_CLI}" \
+    -S config.profiler.nolla_dir="${NOLLA_DIR}" \
+    -S config.profiler.nolla_options="${NOLLA_OPTIONS}" \
     -S config.repo.branch=${SCM_REPO_BRANCH} \
     -S config.repo.url=${SCM_REPO_URL} \
     -S config.repo.scenario=${SCENARIO} \
@@ -371,6 +415,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   EPSILON_DUMP_DIR=""
   EPSILON_START_DELAY="135s"
   LOAD_PARAMS=""
+  NOLLA_AGENT=""
+  NOLLA_CLI=""
+  NOLLA_DIR=""
+  NOLLA_OPTIONS=""
   QUARKUS_BUILD_CONFIG_ARGS=""
   QUARKUS_VERSION=""
   ALLOWED_RUNTIMES=("quarkus3-jvm" "quarkus3-leyden" "quarkus3-virtual" "quarkus3-virtual-leyden" "quarkus3-native" "spring3-jvm" "spring3-leyden" "spring3-virtual" "spring3-virtual-leyden" "spring3-jvm-aot" "spring3-native" "spring4-jvm" "spring4-leyden" "spring4-virtual" "spring4-virtual-leyden" "spring4-jvm-aot" "spring4-native")
@@ -489,10 +537,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         ;;
 
       --profiler)
-        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph|bpf|epsilon)$ ]]; then
+        if [[ "$2" =~ ^(none|jfr|syncjfr|flamegraph|bpf|epsilon|nolla)$ ]]; then
           PROFILER="$2"
         else
-          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf, epsilon)!!"
+          echo "!! [ERROR] --profiler option must be one of (none, jfr, syncjfr, flamegraph, bpf, epsilon, nolla)!!"
           exit_abnormal
         fi
         shift 2
@@ -535,6 +583,26 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 
       --load-params)
         LOAD_PARAMS="$2"
+        shift 2
+        ;;
+
+      --nolla-agent)
+        NOLLA_AGENT="$2"
+        shift 2
+        ;;
+
+      --nolla-cli)
+        NOLLA_CLI="$2"
+        shift 2
+        ;;
+
+      --nolla-dir)
+        NOLLA_DIR="$2"
+        shift 2
+        ;;
+
+      --nolla-options)
+        NOLLA_OPTIONS="$2"
         shift 2
         ;;
 
@@ -658,6 +726,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     echo "!! [ERROR] --profiler epsilon needs --epsilon-dump-dir with an absolute directory!!"
     exit_abnormal
   fi
+
+  validate_nolla || exit_abnormal
 
   # Strip measure-build-times from TESTS_TO_RUN - it always runs during the build phase
   filtered_tests=()

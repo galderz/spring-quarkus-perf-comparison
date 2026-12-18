@@ -42,7 +42,7 @@ states:
   config.resources.cpu.monitor: 11
   config.resources.cpu.otel: 12-14
 
-  config.profiler.name: none #jfr syncjfr flamegraph bpf
+  config.profiler.name: none #jfr syncjfr flamegraph bpf epsilon nolla
   config.profiler.events: cpu
   # async-profiler (jfr, flamegraph) only:
   config.profiler.args: "" # extra asprof options, e.g. `--alloc 1 --cstack vmx`
@@ -625,7 +625,15 @@ scripts:
                     - set-state: SYNCJFR_RUN_CMD
                 - sh: ${{SYNCJFR_RUN_CMD}} &>${{LOG_FILE}} &
               else:
-                - sh: ${{RUNTIMECMD.runCmd}} &>${{LOG_FILE}} &
+                # nolla (helpers/nolla.yml): the agent on the load-test JVM only
+                - read-state: ${{config.profiler.name}}
+                  then:
+                    - regex: "^nolla$"
+                      then:
+                        - script: nolla-configure
+                        - sh: ${{NOLLA_RUN_CMD}} &>${{LOG_FILE}} &
+                      else:
+                        - sh: ${{RUNTIMECMD.runCmd}} &>${{LOG_FILE}} &
         - sh: PID=$!
         - sh: echo $PID
         - set-state: JVM_PID
@@ -869,6 +877,14 @@ scripts:
         - signal: LOAD_TEST_COMPLETE
         - sh: kill -15 $PID
         - sh: sleep ${{PAUSE_TIME}}
+        # nolla: wait for the JVM to exit (the agent closes its run directory), then write the report
+        - read-state: ${{config.profiler.name}}
+          then:
+            - regex: "^nolla$"
+              then:
+                - script: nolla-report
+                  with:
+                    pid: ${{JVM_PID}}
         - script: capture-otel-data
         - script: stop-test-services
     - script: state-array-calc-avg
